@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import prisma from "./prisma";
 import { Resend } from "resend";
+import { authRateLimitStorage } from "./auth/rate-limit-storage";
 
 // ============================================================
 // RESEND
@@ -177,6 +178,14 @@ export const auth = betterAuth({
   ],
 
   // ==========================================================
+  // DISTRIBUTED AUTHENTICATION RATE LIMITING
+  // ==========================================================
+
+  rateLimit: {
+    customStorage: authRateLimitStorage,
+  },
+
+  // ==========================================================
   // DATABASE
   // ==========================================================
 
@@ -335,9 +344,7 @@ export const auth = betterAuth({
         }
 
         console.log("PASSWORD RESET EMAIL REQUEST:", {
-          email: user.email,
           isCheckoutAccountSetup,
-          resetUrl: url,
         });
 
         // ========================================================
