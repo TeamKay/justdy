@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 
 type OnboardingPayload = {
   gradeLevel?: unknown;
+  preferredTutorId?: unknown;
   studentName?: unknown;
   guardianName?: unknown;
   enrollmentType?: unknown;
@@ -246,6 +247,7 @@ export async function POST(request: Request) {
   const preferredContact = cleanString(body.preferredContact, 30) || "Email";
   const additionalInfo = cleanString(body.additionalInfo, 5000);
   const preferredCallDateTimeText = cleanString(body.preferredCallDateTime, 40);
+  const preferredTutorIdInput = cleanString(body.preferredTutorId, 128);
 
   if (
     !gradeLevel ||
@@ -303,6 +305,36 @@ export async function POST(request: Request) {
   try {
     // 1. Save the request before attempting to send emails.
     // No checkout session or payment is created here.
+    let preferredTutorId: string | null = null;
+
+      if (preferredTutorIdInput) {
+        const eligibleTutor = await prisma.user.findFirst({
+          where: {
+            id: preferredTutorIdInput,
+            role: { in: ["TUTOR", "ADMIN"] },
+            status: "Active",
+            verificationStatus: "Verified",
+            teachingProfile: {
+              is: { verificationStatus: "Verified" },
+            },
+          },
+          select: { id: true },
+        });
+
+        if (!eligibleTutor) {
+          return NextResponse.json(
+            {
+              error:
+                "The selected tutor is no longer available. Please choose another tutor or continue without a preference.",
+            },
+            { status: 400 },
+          );
+        }
+
+        preferredTutorId = eligibleTutor.id;
+      }
+
+
     const intake = await prisma.tutoringOnboardingRequest.create({
       data: {
         gradeLevel,
@@ -310,6 +342,7 @@ export async function POST(request: Request) {
         guardianName,
         enrollmentType,
         potentialStartDate,
+        preferredTutorId,
         email,
         learnerEmail: learnerEmail || null,
         billingEmail: null,

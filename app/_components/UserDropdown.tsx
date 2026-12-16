@@ -1,9 +1,28 @@
+
 "use client";
 
-import { LogOutIcon } from "lucide-react";
+import Link from "next/link";
+import {
+  LayoutDashboard,
+  Settings,
+  LogOutIcon,
+} from "lucide-react";
+
 import { useSignOut } from "@/hooks/use-signout";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
-import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from "./ui/avatar";
 import { Button } from "./ui/button";
 
 interface UserDropdownProps {
@@ -11,57 +30,85 @@ interface UserDropdownProps {
   image: string;
   name: string;
   role: string;
+  dashboardHref: string;
+  settingsHref: string;
 }
 
-export function UserDropdown({ email, image, name }: UserDropdownProps) {
-  // const router = useRouter();
+export function UserDropdown({
+  email,
+  image,
+  name,
+  dashboardHref,
+  settingsHref,
+}: UserDropdownProps) {
   const handleSignOut = useSignOut();
-
-  // const DASHBOARD_ROUTES: Record<string, string> = {
-  //   admin: "/dashboard/admin",
-  //   educator: "/dashboard/educator",
-  //   student: "/dashboard/student",
-  // };
-
-  // const handleDashboardClick = () => {
-  //   router.push(DASHBOARD_ROUTES[role] ?? "/dashboard/student");
-  // };
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
-          className="relative h-9 w-9 rounded-full ring-offset-background bg-[#147D72] text-white transition-all hover:ring-2 hover:ring-primary/20 hover:bg-[#0F625A]"
+          aria-label="Open account menu"
+          className="relative h-10 w-10 rounded-full bg-[#173D35] p-0 text-white transition-all hover:bg-[#245548] hover:ring-2 hover:ring-[#147D72]/30"
         >
-          <Avatar className="h-9 w-9 border">
+          <Avatar className="h-9 w-9 border border-white/20">
             <AvatarImage src={image} alt={name} />
-            <AvatarFallback className="bg-primary/10 text-xs text-white">
-              {name.charAt(0)}
+            <AvatarFallback className="bg-[#147D72] text-sm font-semibold text-white">
+              {name.charAt(0).toUpperCase()}
             </AvatarFallback>
           </Avatar>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-56" align="end" forceMount>
-        <DropdownMenuLabel className="font-normal">
+
+      <DropdownMenuContent
+        className="w-60 rounded-xl border border-[#173D35]/10 bg-white p-2 shadow-xl"
+        align="end"
+        forceMount
+      >
+        <DropdownMenuLabel className="px-3 py-2 font-normal">
           <div className="flex flex-col space-y-1">
-            <p className="text-sm font-medium leading-none">{name}</p>
-            <p className="text-xs leading-none text-muted-foreground">
+            <p className="text-sm font-semibold text-[#173D35]">
+              {name}
+            </p>
+            <p className="truncate text-xs text-[#777777]">
               {email}
             </p>
           </div>
         </DropdownMenuLabel>
+
         <DropdownMenuSeparator />
 
         <DropdownMenuGroup>
-          <DropdownMenuItem
-            onClick={handleSignOut}
-            className="flex items-center cursor-pointer"
-          >
-            <LogOutIcon size={16} className="opacity-60" />
-            <span className="ml-2">Logout</span>
+          <DropdownMenuItem asChild>
+            <Link
+              href={dashboardHref}
+              className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5"
+            >
+              <LayoutDashboard className="h-4 w-4 text-[#147D72]" />
+              <span>My Dashboard</span>
+            </Link>
+          </DropdownMenuItem>
+
+          <DropdownMenuItem asChild>
+            <Link
+              href={settingsHref}
+              className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5"
+            >
+              <Settings className="h-4 w-4 text-[#147D72]" />
+              <span>Settings</span>
+            </Link>
           </DropdownMenuItem>
         </DropdownMenuGroup>
+
+        <DropdownMenuSeparator />
+
+        <DropdownMenuItem
+          onClick={handleSignOut}
+          className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-red-600 focus:bg-red-50 focus:text-red-700"
+        >
+          <LogOutIcon className="h-4 w-4" />
+          <span>Sign out</span>
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

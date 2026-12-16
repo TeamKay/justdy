@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
   ArrowRight,
   BookOpen,
   CheckCircle2,
@@ -146,21 +145,6 @@ export default function TutorsPage() {
       };
     }, [selectedTutor]);
 
-  const subjects = useMemo(
-    () =>
-      Array.from(
-        new Set(tutors.flatMap((tutor) => tutor.teachingProfile.subjects)),
-      ).sort((a, b) => a.localeCompare(b)),
-    [tutors],
-  );
-
-  const grades = useMemo(
-    () =>
-      Array.from(
-        new Set(tutors.flatMap((tutor) => tutor.teachingProfile.gradeLevels)),
-      ).sort((a, b) => a.localeCompare(b)),
-    [tutors],
-  );
 
   const filteredTutors = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -240,7 +224,7 @@ export default function TutorsPage() {
                 className="h-12 w-full rounded-xl border border-[#e6ddcf] bg-white pl-10 pr-4 text-sm text-[#173B2F] outline-none transition placeholder:text-[#9AA39B] focus:border-[#B97832] focus:ring-2 focus:ring-[#B97832]/15"
               />
             </label>
-           
+
           </div>
           <div>
             <p className="mt-2 text-sm text-[#718075]">
@@ -319,7 +303,7 @@ export default function TutorsPage() {
                           {profile.specialty || "Verified educator"}
                         </p>
                       </div>
-                     
+
                     </div>
 
                     <div className="mt-auto pt-6">
@@ -523,13 +507,23 @@ export default function TutorsPage() {
 
             {/* Modal footer */}
             <div className="border-t border-[#E9E1D5] bg-white px-6 py-4 sm:px-9">
-              <button
-                type="button"
-                onClick={() => setSelectedTutor(null)}
-                className="w-full rounded-lg bg-[#173B2F] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#24523F] focus:outline-none focus:ring-2 focus:ring-[#B97832] focus:ring-offset-2"
-              >
-                Close profile
-              </button>
+              <div className="flex flex-col-reverse gap-3 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={() => setSelectedTutor(null)}
+                  className="w-full rounded-lg border border-[#D8E1D9] bg-white px-5 py-3 text-sm font-semibold text-[#173B2F] transition hover:bg-[#F4F7F3] focus:outline-none focus:ring-2 focus:ring-[#B97832] focus:ring-offset-2 sm:flex-1"
+                >
+                  Close profile
+                </button>
+
+                <Link
+                  href={`/tutoring?preferredTutorId=${encodeURIComponent(selectedTutor.id)}`}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#173B2F] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#24523F] focus:outline-none focus:ring-2 focus:ring-[#B97832] focus:ring-offset-2 sm:flex-1"
+                >
+                  Choose this tutor
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
             </div>
           </div>
         </div>

@@ -31,6 +31,7 @@ model User {
   classroomStudents                   ClassroomStudent[]
   classroomTeachers                   ClassroomTeacher[]
   onboardingRequestsAssigned          TutoringOnboardingRequest[] @relation("TutoringRequestAssignedTutor")
+  tutoringRequestsPreferredByLearners TutoringOnboardingRequest[] @relation("TutoringRequestPreferredTutor")
   tutoringPlansAgreed                 TutoringOnboardingRequest[] @relation("TutoringPlanAgreedBy")
   tutoringOnboardingRequestsAsLearner TutoringOnboardingRequest[] @relation("TutoringOnboardingLearner")
   payout                              Payout[]
@@ -51,6 +52,7 @@ model User {
   teachingProfile                     TeachingProfile?
   notifications                       Notification[]
   learningActivities                  LearningActivity[]
+  userAchievements                    UserAchievement[]
   dailyChallengesCreated              DailyChallenge[]            @relation("DailyChallengeCreator")
   dailyChallengeAttempts              DailyChallengeAttempt[]     @relation("DailyChallengeAttemptLearner")
   learnerTutoringSessions             TutoringSession[]           @relation("LearnerTutoringSessions")
@@ -60,10 +62,15 @@ model User {
   investmentProfile                   InvestmentProfile?
   tutorApplication                    TutorApplication?
 
+  socialStoriesCreated SocialStory[]     @relation("SocialStoryAuthor")
+  socialStoryViews     SocialStoryView[] @relation("SocialStoryViewer")
+
   // Question Help
-  questionsSubmitted  LearnerQuestion[]    @relation("LearnerQuestions")
-  questionTutorOffers QuestionTutorOffer[] @relation("QuestionTutorOffers")
-  questionsAccepted   LearnerQuestion[]    @relation("QuestionAcceptedTutor")
+  questionsSubmitted    LearnerQuestion[]      @relation("LearnerQuestions")
+  questionTutorOffers   QuestionTutorOffer[]   @relation("QuestionTutorOffers")
+  questionsAccepted     LearnerQuestion[]      @relation("QuestionAcceptedTutor")
+  socialAnswers         SocialAnswer[]         @relation("SocialAnswerAuthor")
+  socialAnswerReactions SocialAnswerReaction[]
 
   // Social identity and publishing
   socialProfile        SocialProfile?
@@ -255,7 +262,7 @@ model PendingEnrollment {
 }
 
 model Appointment {
-  id                      String            @id @default(cuid())
+  id                      String                  @id @default(cuid())
   learnerId               String
   educatorId              String
   subject                 String
@@ -264,18 +271,19 @@ model Appointment {
   startTime               DateTime
   endTime                 DateTime
   learnerDescription      String?
-  status                  AppointmentStatus @default(Scheduled)
-  stripeCheckoutSessionId String?
+  status                  AppointmentStatus       @default(Scheduled)
+  stripeCheckoutSessionId String?                 @unique
   paymentIntentId         String?
-  payoutStatus            PayoutStatus      @default(Unpaid)
+  payoutStatus            PayoutStatus            @default(Unpaid)
+  emailDeliveries         TutoringEmailDelivery[]
   videoSessionId          String?
   videoSessionToken       String?
-  createdAt               DateTime          @default(now())
-  updatedAt               DateTime          @updatedAt
-  tutoringSlotId          String?           @unique
-  educator                User              @relation("EducatorAppointments", fields: [educatorId], references: [id], onDelete: Cascade)
-  learner                 User              @relation("LearnerAppointments", fields: [learnerId], references: [id], onDelete: Cascade)
-  tutoringSlot            TutoringSlot?     @relation(fields: [tutoringSlotId], references: [id])
+  createdAt               DateTime                @default(now())
+  updatedAt               DateTime                @updatedAt
+  tutoringSlotId          String?                 @unique
+  educator                User                    @relation("EducatorAppointments", fields: [educatorId], references: [id], onDelete: Cascade)
+  learner                 User                    @relation("LearnerAppointments", fields: [learnerId], references: [id], onDelete: Cascade)
+  tutoringSlot            TutoringSlot?           @relation(fields: [tutoringSlotId], references: [id])
   whiteboard              Whiteboard?
 
   @@index([status, startTime])
@@ -305,8 +313,8 @@ model Transaction {
   id                    String            @id @default(cuid())
   userId                String?
   amount                Int
-  stripeSessionId       String?
   stripePaymentIntentId String?
+  stripeSessionId       String?           @unique
   status                TransactionStatus @default(Pending)
   createdAt             DateTime          @default(now())
   updatedAt             DateTime          @updatedAt
@@ -427,6 +435,8 @@ model Booking {
   endTime           DateTime
   subject           String?
   gradeLevel        String?
+  paymentAmount     Int?
+  paymentCurrency   String?
   status            BookingStatus              @default(Scheduled)
   description       String?
   stripeSessionId   String?
@@ -513,15 +523,16 @@ model ClassroomTeacher {
 }
 
 model StudentProfile {
-  id            String   @id @default(cuid())
-  userId        String   @unique
-  gradeLevel    String?
-  bio           String?
-  learningStyle String?
-  preferredPace String?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                   String   @id @default(cuid())
+  userId               String   @unique
+  gradeLevel           String?
+  weeklyLearningTarget Int      @default(5)
+  bio                  String?
+  learningStyle        String?
+  preferredPace        String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([gradeLevel])
 }
@@ -591,7 +602,7 @@ model GuestTutoringCheckout {
   paymentIntentId          String?
   studentId                String?
   bookingId                String?
-  status                   String    @default("PENDING")
+  status                   String    @default("PendingPayment")
   accountCreatedByCheckout Boolean   @default(false)
   accountSetupEmailSentAt  DateTime?
   createdAt                DateTime  @default(now())
@@ -1000,6 +1011,8 @@ model TutoringOnboardingRequest {
   potentialStartDate         DateTime
   assignedTutorId            String?
   assignedTutor              User?                       @relation("TutoringRequestAssignedTutor", fields: [assignedTutorId], references: [id], onDelete: SetNull)
+  preferredTutorId           String?
+  preferredTutor             User?                       @relation("TutoringRequestPreferredTutor", fields: [preferredTutorId], references: [id], onDelete: SetNull)
   learnerEmail               String?
   learnerUserId              String?
   learnerUser                User?                       @relation("TutoringOnboardingLearner", fields: [learnerUserId], references: [id], onDelete: SetNull)
@@ -1042,6 +1055,7 @@ model TutoringOnboardingRequest {
   @@index([email, createdAt])
   @@index([status, createdAt])
   @@index([assignedTutorId, createdAt])
+  @@index([preferredTutorId, createdAt])
   @@index([planAgreedAt])
   @@index([planAgreedById])
   @@index([paymentStatus, updatedAt])
@@ -1138,18 +1152,20 @@ model SocialProfile {
 }
 
 model UploadedMedia {
-  id         String               @id @default(cuid())
-  uploaderId String
-  storageKey String               @unique @map("uploadThingKey")
-  url        String               @db.Text
-  fileName   String
-  mimeType   String
-  type       UploadedMediaType
-  purpose    UploadedMediaPurpose @default(GENERAL)
-  sizeBytes  BigInt
-  status     UploadedMediaStatus  @default(UPLOADED)
-  createdAt  DateTime             @default(now())
-  updatedAt  DateTime             @updatedAt
+  id                String               @id @default(cuid())
+  uploaderId        String
+  storageKey        String               @unique @map("uploadThingKey")
+  url               String               @db.Text
+  fileName          String
+  mimeType          String
+  type              UploadedMediaType
+  answerAttachments SocialAnswerMedia[]
+  story             SocialStory?
+  purpose           UploadedMediaPurpose @default(GENERAL)
+  sizeBytes         BigInt
+  status            UploadedMediaStatus  @default(UPLOADED)
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
 
   uploader User              @relation("UploadedMediaUploader", fields: [uploaderId], references: [id], onDelete: Cascade)
   posts    SocialPostMedia[]
@@ -1183,6 +1199,7 @@ model SocialPost {
   dismissals         SocialPostDismissal[]
   shares             SocialPostShare[]
   challenge          SocialChallenge?
+  question           SocialQuestion?
 
   @@index([authorId, createdAt])
   @@index([status, visibility, publishedAt])
@@ -1775,6 +1792,7 @@ enum SocialPostType {
   GENERAL
   WELCOME
   CHALLENGE
+  QUESTION
 }
 
 enum SocialChallengeStatus {
@@ -1798,6 +1816,8 @@ enum UploadedMediaPurpose {
   GENERAL
   PROFILE_IMAGE
   SOCIAL_POST
+  SOCIAL_ANSWER
+  SOCIAL_STORY
   EDUCATIONAL_RESOURCE
   DELIVERABLE
 }
@@ -1836,6 +1856,8 @@ enum SocialReportTargetType {
   PROFILE
   POST
   COMMENT
+  ANSWER
+  STORY
 }
 
 enum SocialReportReason {
@@ -2228,4 +2250,187 @@ enum CommunicationStatus {
   SENDING
   SENT
   FAILED
+}
+
+enum SocialQuestionStatus {
+  OPEN
+  RESOLVED
+  CLOSED
+}
+
+enum SocialAnswerStatus {
+  VISIBLE
+  HIDDEN
+  REMOVED
+}
+
+enum SocialStoryVisibility {
+  PUBLIC
+  FOLLOWERS
+  ONLY_ME
+}
+
+enum SocialStoryStatus {
+  ACTIVE
+  HIDDEN
+  REMOVED
+}
+
+model SocialQuestion {
+  id               String               @id @default(cuid())
+  postId           String               @unique
+  category         String               @default("GENERAL")
+  status           SocialQuestionStatus @default(OPEN)
+  acceptedAnswerId String?              @unique
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  post           SocialPost     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  answers        SocialAnswer[] @relation("QuestionAnswers")
+  acceptedAnswer SocialAnswer?  @relation("AcceptedQuestionAnswer", fields: [acceptedAnswerId], references: [id], onDelete: SetNull)
+
+  @@index([category, status, createdAt])
+  @@index([status, createdAt])
+  @@map("social_question")
+}
+
+model SocialAnswer {
+  id         String                 @id @default(cuid())
+  questionId String
+  authorId   String
+  content    String                 @db.Text
+  status     SocialAnswerStatus     @default(VISIBLE)
+  createdAt  DateTime               @default(now())
+  updatedAt  DateTime               @updatedAt
+  media      SocialAnswerMedia[]
+  reactions  SocialAnswerReaction[]
+
+  question    SocialQuestion  @relation("QuestionAnswers", fields: [questionId], references: [id], onDelete: Cascade)
+  author      User            @relation("SocialAnswerAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  acceptedFor SocialQuestion? @relation("AcceptedQuestionAnswer")
+
+  @@index([questionId, status, createdAt])
+  @@index([authorId, createdAt])
+  @@map("social_answer")
+}
+
+model SocialAnswerMedia {
+  id        String   @id @default(cuid())
+  answerId  String
+  mediaId   String
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  answer SocialAnswer  @relation(fields: [answerId], references: [id], onDelete: Cascade)
+  media  UploadedMedia @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+
+  @@unique([answerId, mediaId])
+  @@unique([answerId, position])
+  @@index([mediaId])
+  @@map("social_answer_media")
+}
+
+model SocialAnswerReaction {
+  id        String   @id @default(cuid())
+  answerId  String
+  userId    String
+  createdAt DateTime @default(now())
+
+  answer SocialAnswer @relation(fields: [answerId], references: [id], onDelete: Cascade)
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([answerId, userId])
+  @@index([userId, createdAt])
+  @@map("social_answer_reaction")
+}
+
+model UserAchievement {
+  id             String   @id @default(cuid())
+  userId         String
+  achievementKey String
+  earnedAt       DateTime @default(now())
+  metadata       Json?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // A learner can earn each achievement only once.
+  @@unique([userId, achievementKey])
+  // Efficiently retrieve a learner's achievement history.
+  @@index([userId, earnedAt])
+  @@map("user_achievement")
+}
+
+enum TutoringEmailDeliveryStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+  UNKNOWN
+}
+
+enum TutoringEmailRecipientType {
+  LEARNER
+  EDUCATOR
+}
+
+model TutoringEmailDelivery {
+  id               String                      @id @default(cuid())
+  appointmentId    String
+  deliveryKey      String                      @unique
+  recipientType    TutoringEmailRecipientType
+  recipientEmail   String
+  recipientName    String
+  amountPaid       Int
+  status           TutoringEmailDeliveryStatus @default(PENDING)
+  attemptCount     Int                         @default(0)
+  nextAttemptAt    DateTime                    @default(now())
+  sendingStartedAt DateTime?
+  lastAttemptAt    DateTime?
+  sentAt           DateTime?
+  resendEmailId    String?
+  lastError        String?                     @db.Text
+  createdAt        DateTime                    @default(now())
+  updatedAt        DateTime                    @updatedAt
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@unique([appointmentId, recipientType])
+  @@index([status, nextAttemptAt])
+  @@index([appointmentId])
+}
+
+model SocialStory {
+  id         String                @id @default(cuid())
+  authorId   String
+  mediaId    String                @unique
+  caption    String?               @db.VarChar(500)
+  visibility SocialStoryVisibility @default(FOLLOWERS)
+  status     SocialStoryStatus     @default(ACTIVE)
+  expiresAt  DateTime
+  createdAt  DateTime              @default(now())
+  updatedAt  DateTime              @updatedAt
+
+  author User              @relation("SocialStoryAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  media  UploadedMedia     @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+  views  SocialStoryView[]
+
+  @@index([authorId, status, expiresAt])
+  @@index([status, expiresAt])
+  @@index([visibility, status, expiresAt])
+  @@map("social_story")
+}
+
+model SocialStoryView {
+  id       String   @id @default(cuid())
+  storyId  String
+  viewerId String
+  viewedAt DateTime @default(now())
+
+  story  SocialStory @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  viewer User        @relation("SocialStoryViewer", fields: [viewerId], references: [id], onDelete: Cascade)
+
+  @@unique([storyId, viewerId])
+  @@index([viewerId, viewedAt])
+  @@index([storyId, viewedAt])
+  @@map("social_story_view")
 }

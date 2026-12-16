@@ -7,6 +7,10 @@ import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { getSocialPostText } from "@/lib/social/rich-text";
 import { notifyUsers } from "@/lib/notifications";
+import {
+  evaluateSocialParticipationEligibility,
+  getSocialParticipationError,
+} from "@/lib/social/authorization-policy";
 
 const officialPostSchema = z
   .object({
@@ -207,7 +211,6 @@ export async function publishOfficialSocialPost(input: unknown) {
       }
     }
 
-    revalidatePath("/home");
     revalidatePath("/");
 
     return {
@@ -256,19 +259,22 @@ export async function dismissWelcomePost(postId: unknown) {
         where: { id: session.user.id },
         select: {
           status: true,
+          emailVerified: true,
           socialProfile: {
             select: { status: true },
           },
         },
       });
 
-      if (
-        !user ||
-        user.status !== "Active" ||
-        user.socialProfile?.status !== "ACTIVE"
-      ) {
-        throw new Error("Your account cannot dismiss this post.");
-      }
+     const eligibility =
+      evaluateSocialParticipationEligibility(user);
+
+    const authorizationError =
+      getSocialParticipationError(eligibility);
+
+    if (authorizationError) {
+      throw new Error(authorizationError);
+    }
 
       const welcomePost = await tx.socialPost.findFirst({
         where: {
@@ -299,7 +305,6 @@ export async function dismissWelcomePost(postId: unknown) {
       });
     });
 
-    revalidatePath("/home");
     revalidatePath("/");
 
     return {

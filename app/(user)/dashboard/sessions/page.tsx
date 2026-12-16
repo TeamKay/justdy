@@ -69,13 +69,18 @@ export default async function LearnerSessionsPage() {
   if (!session?.user?.id) {
     redirect("/auth?mode=signin");
   }
-
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
     select: {
       id: true,
       name: true,
       emailVerified: true,
+      role: true,
+      studentProfile: {
+        select: {
+          gradeLevel: true,
+        },
+      },
     },
   });
 
@@ -89,7 +94,13 @@ export default async function LearnerSessionsPage() {
     );
   }
 
+if (String(user.role).toUpperCase() !== "LEARNER") {
+  redirect("/dashboard");
+}
 
+if (!user.studentProfile?.gradeLevel?.trim()) {
+  redirect("/learner/setup?next=%2Fdashboard%2Fsessions");
+}
 
   const now = new Date();
 

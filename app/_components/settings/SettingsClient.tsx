@@ -21,6 +21,9 @@ type Props = {
     email: string;
     image: string;
   };
+  socialProfile?: {
+    username: string;
+  } | null;
 };
 
 function initials(name: string) {
@@ -36,7 +39,7 @@ function initials(name: string) {
   );
 }
 
-export default function SettingsClient({ user }: Props) {
+export default function SettingsClient({ user, socialProfile }: Props) {
   const [signingOut, setSigningOut] = React.useState(false);
 
   const displayName = user.name || "Justdy User";
@@ -58,6 +61,7 @@ export default function SettingsClient({ user }: Props) {
     setSigningOut(false);
   }
 }
+
   return (
     <main className="min-h-full bg-white text-slate-950">
       <div className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
@@ -219,6 +223,33 @@ export default function SettingsClient({ user }: Props) {
                 </div>
               </div>
             </section>
+
+            {socialProfile && (
+              <section className="rounded-lg border border-slate-200 bg-white shadow-[0_8px_30px_rgba(15,23,42,0.04)]">
+                <div className="border-b border-slate-100 px-5 py-5 sm:px-6">
+                  <h2 className="text-sm font-bold text-slate-950">
+                    Social profile visibility
+                  </h2>
+                  <p className="mt-1 text-xs leading-5 text-slate-500">
+                    Your community identity is visible to visitors, whether
+                    they follow you or not.
+                  </p>
+                </div>
+
+                <div className="space-y-3 p-5 sm:p-6">
+                  <p className="text-sm font-semibold text-slate-900">
+                    @{socialProfile.username}
+                  </p>
+                  <p className="text-xs leading-5 text-slate-500">
+                    Your name, username, profile photo and bio can be viewed
+                    by community visitors. Following is not required to view
+                    your profile. You still control the audience for each
+                    post through its visibility setting. Private contact
+                    information is not made public by this setting.
+                  </p>
+                </div>
+              </section>
+            )}
 
             {/* -------------------------------------------------- */}
             {/* BILLING CARD                                        */}

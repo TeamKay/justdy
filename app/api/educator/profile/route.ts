@@ -4,6 +4,11 @@ import { NextResponse } from "next/server";
 
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { Prisma } from "@/lib/generated/prisma/client";
+import {
+  attachProfileImage,
+  InvalidProfileImageError,
+} from "@/lib/storage/profile-image";
 
 type ProfileBody = {
   headline?: unknown;
@@ -22,13 +27,6 @@ type CurrentUser = {
   role: string;
   status: string;
 };
-
-class InvalidProfileImageError extends Error {
-  constructor() {
-    super("The uploaded profile image could not be verified.");
-    this.name = "InvalidProfileImageError";
-  }
-}
 
 async function getCurrentUser(): Promise<CurrentUser | null> {
   const session = await auth.api.getSession({
@@ -294,41 +292,9 @@ export async function POST(req: Request) {
       let imageUrl: string | undefined;
 
       if (imageMediaId) {
-        const media = await tx.uploadedMedia.findFirst({
-          where: {
-            id: imageMediaId,
-            uploaderId: user.id,
-            purpose: "PROFILE_IMAGE",
-            type: "IMAGE",
-            status: "UPLOADED",
-          },
-          select: {
-            id: true,
-          },
-        });
-
-        if (!media) {
-          throw new InvalidProfileImageError();
-        }
-
-        imageUrl = `/api/storage/profile-image/${user.id}`;
-
-        await tx.uploadedMedia.update({
-          where: {
-            id: media.id,
-          },
-          data: {
-            status: "ATTACHED",
-          },
-        });
-
-        await tx.user.update({
-          where: {
-            id: user.id,
-          },
-          data: {
-            imageUrl,
-          },
+        imageUrl = await attachProfileImage(tx, {
+          userId: user.id,
+          mediaId: imageMediaId,
         });
       }
 
@@ -351,6 +317,8 @@ export async function POST(req: Request) {
         profile,
         imageUrl,
       };
+    }, {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
     });
 
     return NextResponse.json(
@@ -364,6 +332,18 @@ export async function POST(req: Request) {
   } catch (error) {
     if (error instanceof InvalidProfileImageError) {
       return invalidImageResponse();
+    }
+
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "P2034"
+    ) {
+      return NextResponse.json(
+        { error: "Your profile changed at the same time. Please try again." },
+        { status: 409 },
+      );
     }
 
     console.error("Create teaching profile error:", error);
@@ -505,41 +485,9 @@ export async function PATCH(req: Request) {
       let imageUrl: string | undefined;
 
       if (imageMediaId) {
-        const media = await tx.uploadedMedia.findFirst({
-          where: {
-            id: imageMediaId,
-            uploaderId: user.id,
-            purpose: "PROFILE_IMAGE",
-            type: "IMAGE",
-            status: "UPLOADED",
-          },
-          select: {
-            id: true,
-          },
-        });
-
-        if (!media) {
-          throw new InvalidProfileImageError();
-        }
-
-        imageUrl = `/api/storage/profile-image/${user.id}`;
-
-        await tx.uploadedMedia.update({
-          where: {
-            id: media.id,
-          },
-          data: {
-            status: "ATTACHED",
-          },
-        });
-
-        await tx.user.update({
-          where: {
-            id: user.id,
-          },
-          data: {
-            imageUrl,
-          },
+        imageUrl = await attachProfileImage(tx, {
+          userId: user.id,
+          mediaId: imageMediaId,
         });
       }
 
@@ -554,6 +502,8 @@ export async function PATCH(req: Request) {
         profile: updatedProfile,
         imageUrl,
       };
+    }, {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
     });
 
     return NextResponse.json({
@@ -564,6 +514,18 @@ export async function PATCH(req: Request) {
   } catch (error) {
     if (error instanceof InvalidProfileImageError) {
       return invalidImageResponse();
+    }
+
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "P2034"
+    ) {
+      return NextResponse.json(
+        { error: "Your profile changed at the same time. Please try again." },
+        { status: 409 },
+      );
     }
 
     console.error("Update teaching profile error:", error);

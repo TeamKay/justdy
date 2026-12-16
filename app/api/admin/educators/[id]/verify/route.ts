@@ -15,16 +15,38 @@ export async function POST(
   },
 ) {
   try {
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
+   const session = await auth.api.getSession({
+  headers: await headers(),
+});
 
-    if (!session?.user?.id || session.user.role !== "ADMIN") {
-      return NextResponse.json(
-        { error: "Administrator access required." },
-        { status: 403 },
-      );
-    }
+if (!session?.user?.id) {
+  return NextResponse.json(
+    { error: "Authentication required." },
+    { status: 401 },
+  );
+}
+
+const admin = await prisma.user.findUnique({
+  where: { id: session.user.id },
+  select: {
+    id: true,
+    role: true,
+    status: true,
+    emailVerified: true,
+  },
+});
+
+if (
+  !admin ||
+  admin.role !== "ADMIN" ||
+  admin.status !== "Active" ||
+  !admin.emailVerified
+) {
+  return NextResponse.json(
+    { error: "Verified active administrator access required." },
+    { status: 403 },
+  );
+}
 
     const { id } = await params;
 

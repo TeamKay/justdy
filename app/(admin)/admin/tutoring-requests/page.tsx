@@ -31,6 +31,7 @@ export default async function AdminTutoringRequestsPage() {
       orderBy: { createdAt: "desc" },
       include: {
         assignedTutor: { select: { id: true, name: true, email: true } },
+        preferredTutor: { select: { id: true, name: true } },
         planAgreedBy: { select: { id: true, name: true } },
         tutoringPayments: {
           orderBy: { installmentNumber: "asc" },
@@ -125,6 +126,8 @@ export default async function AdminTutoringRequestsPage() {
       additionalInfo: request.additionalInfo ?? "",
       assignedTutorId: request.assignedTutorId ?? "",
       assignedTutorName: request.assignedTutor?.name ?? "",
+      preferredTutorId: request.preferredTutorId ?? "",
+      preferredTutorName: request.preferredTutor?.name ?? "",
       assignedTutorEmail: request.assignedTutor?.email ?? "",
       assignedTutorContact: request.assignedTutor?.email ?? "",
       status: request.status,

@@ -1,27 +1,67 @@
 
 import prisma from "@/lib/prisma";
+import type { Prisma } from "@/lib/generated/prisma/client";
+
+/**
+ * Public posts are accessible to guests and eligible viewers,
+ * regardless of the author's profile privacy setting.
+ *
+ * Profile identity is viewable by everyone for active profiles.
+ * Individual post visibility is enforced independently.
+ */
+export const publicSocialPostWhere: Prisma.SocialPostWhereInput = {
+  status: "PUBLISHED",
+  visibility: "PUBLIC",
+  author: {
+    is: {
+      status: "Active",
+      socialProfile: {
+        is: {
+          status: "ACTIVE",
+        },
+      },
+    },
+  },
+};
 
 /**
  * Returns the Prisma conditions for posts a social user may view.
  *
- * PUBLIC: any eligible social user.
- * FOLLOWERS: the author and accepted followers.
- * ONLY_ME: the author only.
+ * - PUBLIC posts: visible to eligible social users.
+ * - FOLLOWERS posts: visible to accepted followers.
+ * - ONLY_ME posts: visible only to the author.
  *
- * Posts from inactive authors and accounts blocked in either
- * direction are excluded.
+ * Profile privacy does not restrict profile identity or profile access.
+ *
+ * The author can always view their own published posts.
+ * Inactive profiles and blocked relationships are excluded.
  */
-export function visibleSocialPostWhere(viewerId: string) {
+export function visibleSocialPostWhere(
+  viewerId: string,
+): Prisma.SocialPostWhereInput {
+  const acceptedFollower: Prisma.SocialPostWhereInput = {
+    author: {
+      is: {
+        socialFollowsReceived: {
+          some: {
+            followerId: viewerId,
+            status: "ACCEPTED",
+          },
+        },
+      },
+    },
+  };
+
   return {
-    status: "PUBLISHED" as const,
+    status: "PUBLISHED",
 
     author: {
       is: {
-        status: "Active" as const,
+        status: "Active",
 
         socialProfile: {
           is: {
-            status: "ACTIVE" as const,
+            status: "ACTIVE",
           },
         },
 
@@ -45,24 +85,19 @@ export function visibleSocialPostWhere(viewerId: string) {
         authorId: viewerId,
       },
 
-      // Public posts are visible to eligible social users.
+      // PUBLIC posts are visible regardless of profile privacy.
       {
-        visibility: "PUBLIC" as const,
+        visibility: "PUBLIC",
       },
 
-      // Followers posts require an accepted follow relationship.
+      // FOLLOWERS posts require an accepted follow relationship.
       {
-        visibility: "FOLLOWERS" as const,
-        author: {
-          is: {
-            socialFollowsReceived: {
-              some: {
-                followerId: viewerId,
-                status: "ACCEPTED" as const,
-              },
-            },
+        AND: [
+          {
+            visibility: "FOLLOWERS",
           },
-        },
+          acceptedFollower,
+        ],
       },
     ],
   };

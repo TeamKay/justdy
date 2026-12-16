@@ -1,16 +1,24 @@
-
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
-
+import { requireSocialParticipation } from "@/lib/social/require-social-participation";
 import { auth } from "@/lib/auth";
 import { createR2UploadUrl } from "@/lib/storage/r2";
 
 export const runtime = "nodejs";
 
-type UploadPurpose = "SOCIAL_POST" | "PROFILE_IMAGE";
+type UploadPurpose =
+  | "SOCIAL_POST"
+  | "SOCIAL_ANSWER"
+  | "PROFILE_IMAGE"
+  | "SOCIAL_STORY";
 
 function isUploadPurpose(value: unknown): value is UploadPurpose {
-  return value === "SOCIAL_POST" || value === "PROFILE_IMAGE";
+  return (
+    value === "SOCIAL_POST" ||
+    value === "SOCIAL_ANSWER" ||
+    value === "PROFILE_IMAGE" ||
+    value === "SOCIAL_STORY"
+  );
 }
 
 export async function POST(request: Request) {
@@ -45,6 +53,21 @@ export async function POST(request: Request) {
     }
 
     if (
+      input.purpose === "SOCIAL_POST" ||
+      input.purpose === "SOCIAL_ANSWER" ||
+      input.purpose === "SOCIAL_STORY"
+    ) {
+      const eligibility = await requireSocialParticipation(session.user.id);
+
+      if (!eligibility.allowed) {
+        return NextResponse.json(
+          { error: eligibility.error },
+          { status: 403 },
+        );
+      }
+    }
+
+    if (
       typeof input.fileName !== "string" ||
       typeof input.mimeType !== "string" ||
       typeof input.sizeBytes !== "number"
@@ -67,6 +90,17 @@ export async function POST(request: Request) {
     ) {
       return NextResponse.json(
         { error: "Invalid file name, MIME type, or file size." },
+        { status: 400 },
+      );
+    }
+
+    if (
+      input.purpose === "SOCIAL_STORY" &&
+      !mimeType.startsWith("image/") &&
+      !mimeType.startsWith("video/")
+    ) {
+      return NextResponse.json(
+        { error: "Stories must contain an image or video." },
         { status: 400 },
       );
     }

@@ -1,8 +1,12 @@
+
 "use server";
 
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
-
+import {
+  evaluateSocialParticipationEligibility,
+  getSocialParticipationError,
+} from "@/lib/social/authorization-policy";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { visibleSocialPostWhere } from "@/lib/social/access";
@@ -61,20 +65,30 @@ export async function toggleSocialPostReaction(
         select: {
           id: true,
           status: true,
+          emailVerified: true,
           socialProfile: {
             select: { status: true },
           },
         },
       });
 
-      if (
-        !user ||
-        user.status !== "Active" ||
-        user.socialProfile?.status !== "ACTIVE"
-      ) {
+      const eligibility =
+        evaluateSocialParticipationEligibility(user);
+
+      const authorizationError =
+        getSocialParticipationError(eligibility);
+
+      if (authorizationError) {
         return {
           success: false as const,
-          error: "Your account cannot react to posts.",
+          error: authorizationError,
+        };
+      }
+
+      if (!user) {
+        return {
+          success: false as const,
+          error: "Your account could not be found.",
         };
       }
 
@@ -145,10 +159,10 @@ export async function toggleSocialPostReaction(
       };
     });
 
-    if (result.success) {
-      revalidatePath("/home");
-      revalidatePath(`/post/${postId}`);
-    }
+  if (result.success) {
+  revalidatePath("/");
+  revalidatePath(`/post/${postId}`);
+}
 
     return result;
   } catch (error) {

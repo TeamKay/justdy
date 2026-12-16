@@ -3,7 +3,7 @@
 
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
-
+import { evaluateSocialParticipationEligibility } from "@/lib/social/authorization-policy";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { notifyUsers } from "@/lib/notifications";
@@ -37,6 +37,7 @@ async function getActiveSocialUser() {
     select: {
       id: true,
       status: true,
+      emailVerified: true,
       socialProfile: {
         select: {
           id: true,
@@ -47,16 +48,18 @@ async function getActiveSocialUser() {
     },
   });
 
-  if (
-    !user ||
-    user.status !== "Active" ||
-    !user.socialProfile ||
-    user.socialProfile.status !== "ACTIVE"
-  ) {
+  const eligibility =
+    evaluateSocialParticipationEligibility(user);
+
+  if (!eligibility.allowed) {
     return null;
   }
 
-    return {
+  if (!user || !user.socialProfile) {
+    return null;
+  }
+
+  return {
     ...user,
     socialProfile: user.socialProfile,
   };
@@ -67,7 +70,7 @@ function refreshProfiles(...usernames: string[]) {
     revalidatePath(`/profile/${username}`);
   }
 
-  revalidatePath("/home");
+  revalidatePath("/");
 }
 
 async function findAvailableTarget(username: string) {
@@ -77,7 +80,6 @@ async function findAvailableTarget(username: string) {
       id: true,
       username: true,
       userId: true,
-      isPrivate: true,
       status: true,
       user: {
         select: {
@@ -89,7 +91,8 @@ async function findAvailableTarget(username: string) {
 }
 
 /**
- * Follow a public profile or request access to a private profile.
+ * Follow an active profile.
+ * Profile visibility is independent of follow status.
  */
 export async function createSocialFollow(
   input: unknown,
@@ -99,7 +102,8 @@ export async function createSocialFollow(
   if (!currentUser) {
     return {
       success: false,
-      error: "Your account cannot create follow requests.",
+      error:
+        "Your account must be active, email-verified, and have an active social profile to follow users.",
     };
   }
 
@@ -140,7 +144,7 @@ export async function createSocialFollow(
     };
   }
 
-  const status = target.isPrivate ? "PENDING" : "ACCEPTED";
+  const status = "ACCEPTED" as const;
 
   const existingFollow = await prisma.socialFollow.findUnique({
     where: {
@@ -156,12 +160,6 @@ export async function createSocialFollow(
     return { success: false, error: "You already follow this profile." };
   }
 
-  if (existingFollow?.status === "PENDING") {
-    return {
-      success: false,
-      error: "Your follow request is already pending.",
-    };
-  }
 
   try {
     if (existingFollow) {
@@ -191,13 +189,9 @@ export async function createSocialFollow(
 
   await notifyUsers([target.userId], {
     eventKey: `social-follow-${status.toLowerCase()}:${currentUser.id}:${target.userId}:${Date.now()}`,
-    type: status === "PENDING" ? "SOCIAL_FOLLOW_REQUEST" : "SOCIAL_NEW_FOLLOWER",
-    title:
-      status === "PENDING" ? "New follow request" : "You have a new follower",
-    message:
-      status === "PENDING"
-        ? `@${currentUser.socialProfile.username} requested to follow you.`
-        : `@${currentUser.socialProfile.username} started following you.`,
+    type: "SOCIAL_NEW_FOLLOWER",
+    title: "You have a new follower",
+    message: `@${currentUser.socialProfile.username} started following you.`,
     href: `/profile/${currentUser.socialProfile.username}`,
   });
 
@@ -205,10 +199,7 @@ export async function createSocialFollow(
 
   return {
     success: true,
-    message:
-      status === "PENDING"
-        ? "Follow request sent."
-        : "You are now following this profile.",
+    message: "You are now following this profile.",
     status,
   };
 }
@@ -222,7 +213,10 @@ export async function respondToSocialFollowRequest(
   const currentUser = await getActiveSocialUser();
 
   if (!currentUser) {
-    return { success: false, error: "Your account cannot manage requests." };
+    return {
+      success: false,
+      error: "Your account cannot manage requests.",
+    };
   }
 
   const parsed = respondSocialFollowSchema.safeParse(input);
@@ -257,7 +251,8 @@ export async function respondToSocialFollowRequest(
     };
   }
 
-  const nextStatus = parsed.data.decision === "ACCEPT" ? "ACCEPTED" : "REJECTED";
+  const nextStatus =
+    parsed.data.decision === "ACCEPT" ? "ACCEPTED" : "REJECTED";
 
   const updated = await prisma.socialFollow.updateMany({
     where: {
@@ -310,7 +305,10 @@ export async function cancelSocialFollowRequest(
   const currentUser = await getActiveSocialUser();
 
   if (!currentUser) {
-    return { success: false, error: "Your account cannot manage requests." };
+    return {
+      success: false,
+      error: "Your account cannot manage requests.",
+    };
   }
 
   const parsed = createSocialFollowSchema.safeParse(input);
@@ -354,7 +352,10 @@ export async function unfollowSocialUser(
   const currentUser = await getActiveSocialUser();
 
   if (!currentUser) {
-    return { success: false, error: "Your account cannot unfollow users." };
+    return {
+      success: false,
+      error: "Your account cannot unfollow users.",
+    };
   }
 
   const parsed = createSocialFollowSchema.safeParse(input);
@@ -395,7 +396,10 @@ export async function blockSocialUser(
   const currentUser = await getActiveSocialUser();
 
   if (!currentUser) {
-    return { success: false, error: "Your account cannot block users." };
+    return {
+      success: false,
+      error: "Your account cannot block users.",
+    };
   }
 
   const parsed = createSocialFollowSchema.safeParse(input);
@@ -434,7 +438,10 @@ export async function blockSocialUser(
     });
   } catch (error) {
     if (isUniqueConstraintError(error)) {
-      return { success: false, error: "You have already blocked this user." };
+      return {
+        success: false,
+        error: "You have already blocked this user.",
+      };
     }
 
     throw error;
@@ -454,7 +461,10 @@ export async function unblockSocialUser(
   const currentUser = await getActiveSocialUser();
 
   if (!currentUser) {
-    return { success: false, error: "Your account cannot unblock users." };
+    return {
+      success: false,
+      error: "Your account cannot unblock users.",
+    };
   }
 
   const parsed = createSocialFollowSchema.safeParse(input);

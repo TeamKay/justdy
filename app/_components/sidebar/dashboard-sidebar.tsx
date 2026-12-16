@@ -17,6 +17,7 @@ import {
   LogOut,
   Settings2,
   Video,
+  ShieldAlert,
   WalletCards,
   GraduationCap,
   SlidersHorizontal,
@@ -141,6 +142,11 @@ const adminNavigation: NavigationGroup = {
       url: "/admin/reports",
       icon: BarChart3,
     },
+    {
+  title: "Social Moderation",
+  url: "/admin/social-moderation",
+  icon: ShieldAlert,
+},
     {
       title: "Investments",
       url: "/admin/investments",

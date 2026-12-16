@@ -44,3 +44,7 @@ next-env.d.ts
 
 /lib/generated/prisma
 /lib/private.key
+
+# local audit artifacts and editor settings
+.audit-backups/
+.vscode/

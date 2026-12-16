@@ -3,11 +3,176 @@
 
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
-
+import { getSocialFeedViewer } from "@/lib/social/feed";
+import {
+  evaluateSocialParticipationEligibility,
+  getSocialParticipationError,
+} from "@/lib/social/authorization-policy";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { createSocialCommentSchema } from "@/lib/social/validation";
-import { visibleSocialPostWhere } from "@/lib/social/access";
+import {
+  publicSocialPostWhere,
+  visibleSocialPostWhere,
+} from "@/lib/social/access";
+
+
+export async function getSocialPostComments(postId: unknown) {
+  if (
+    typeof postId !== "string" ||
+    postId.length < 1 ||
+    postId.length > 100
+  ) {
+    return {
+      success: false as const,
+      error: "Invalid post.",
+    };
+  }
+
+  try {
+    const viewer = await getSocialFeedViewer();
+
+    const postWhere = viewer.canParticipate
+      ? {
+          id: postId,
+          commentsEnabled: true,
+          ...visibleSocialPostWhere(viewer.id),
+        }
+      : {
+        id: postId,
+        commentsEnabled: true,
+        ...publicSocialPostWhere,
+      };
+
+    const post = await prisma.socialPost.findFirst({
+      where: postWhere,
+      select: {
+        id: true,
+      },
+    });
+
+    if (!post) {
+      return {
+        success: false as const,
+        error: "This post is unavailable for comments.",
+      };
+    }
+
+    const comments = await prisma.socialComment.findMany({
+     where: {
+        postId: post.id,
+        parentId: null,
+        status: {
+          in: ["VISIBLE", "REMOVED"],
+        },
+      },
+      orderBy: {
+        createdAt: "asc",
+      },
+      take: 50,
+      select: {
+        id: true,
+         status: true,
+        content: true,
+        createdAt: true,
+        author: {
+          select: {
+            id: true,
+            name: true,
+            imageUrl: true,
+            socialProfile: {
+              select: {
+                username: true,
+                displayName: true,
+              },
+            },
+          },
+        },
+        replies: {
+          where: {
+            status: "VISIBLE",
+          },
+          orderBy: {
+            createdAt: "asc",
+          },
+          take: 20,
+          select: {
+            id: true,
+            content: true,
+            createdAt: true,
+            author: {
+              select: {
+                id: true,
+                name: true,
+                imageUrl: true,
+                socialProfile: {
+                  select: {
+                    username: true,
+                    displayName: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const sanitizeAuthor = (
+      author: (typeof comments)[number]["author"],
+    ) => ({
+      id: author.id,
+      name: author.name,
+      imageUrl: author.imageUrl,
+      socialProfile: author.socialProfile
+        ? {
+            username: author.socialProfile.username,
+            displayName: author.socialProfile.displayName,
+          }
+        : null,
+    });
+
+    const visibleComments = comments
+      .filter(
+        (comment) =>
+          comment.status === "VISIBLE" || comment.replies.length > 0,
+      )
+      .map((comment) => {
+        const replies = comment.replies.map((reply) => ({
+          ...reply,
+          author: sanitizeAuthor(reply.author),
+        }));
+
+        if (comment.status !== "REMOVED") {
+          return {
+            ...comment,
+            author: sanitizeAuthor(comment.author),
+            replies,
+          };
+        }
+
+        return {
+          ...comment,
+          content: "",
+          author: null,
+          replies,
+        };
+      });
+
+    return {
+      success: true as const,
+      comments: visibleComments,
+    };
+  } catch (error) {
+    console.error("Get social post comments error:", error);
+
+    return {
+      success: false as const,
+      error: "Unable to load comments. Please try again.",
+    };
+  }
+}
+
 
 export async function createSocialComment(input: unknown) {
   const session = await auth.api.getSession({
@@ -31,7 +196,7 @@ export async function createSocialComment(input: unknown) {
     };
   }
 
-  const { postId, content } = parsed.data;
+const { postId, parentId, content } = parsed.data;
 
   try {
     const result = await prisma.$transaction(async (tx) => {
@@ -40,20 +205,30 @@ export async function createSocialComment(input: unknown) {
         select: {
           id: true,
           status: true,
+          emailVerified: true,
           socialProfile: {
             select: { status: true },
           },
         },
       });
 
-      if (
-        !user ||
-        user.status !== "Active" ||
-        user.socialProfile?.status !== "ACTIVE"
-      ) {
+      const eligibility =
+        evaluateSocialParticipationEligibility(user);
+
+      const authorizationError =
+        getSocialParticipationError(eligibility);
+
+      if (authorizationError) {
         return {
           success: false as const,
-          error: "Your account cannot comment.",
+          error: authorizationError,
+        };
+      }
+
+      if (!user) {
+        return {
+          success: false as const,
+          error: "Your account could not be found.",
         };
       }
 
@@ -73,10 +248,31 @@ export async function createSocialComment(input: unknown) {
         };
       }
 
+      if (parentId) {
+          const parentComment = await tx.socialComment.findFirst({
+            where: {
+              id: parentId,
+              postId: post.id,
+              status: "VISIBLE",
+            },
+            select: {
+              id: true,
+            },
+          });
+
+          if (!parentComment) {
+            return {
+              success: false as const,
+              error: "The comment you are replying to is unavailable.",
+            };
+          }
+        }
+
       const comment = await tx.socialComment.create({
-        data: {
+       data: {
           postId: post.id,
           authorId: user.id,
+          parentId: parentId ?? null,
           content,
           status: "VISIBLE",
         },
@@ -94,9 +290,9 @@ export async function createSocialComment(input: unknown) {
       };
     });
 
-    if (result.success) {
-      revalidatePath("/home");
-    }
+   if (result.success) {
+    revalidatePath("/");
+  }
 
     return result;
   } catch (error) {
@@ -139,20 +335,30 @@ export async function deleteSocialComment(commentId: unknown) {
         select: {
           id: true,
           status: true,
+          emailVerified: true,
           socialProfile: {
             select: { status: true },
           },
         },
       });
 
-      if (
-        !user ||
-        user.status !== "Active" ||
-        user.socialProfile?.status !== "ACTIVE"
-      ) {
+      const eligibility =
+        evaluateSocialParticipationEligibility(user);
+
+      const authorizationError =
+        getSocialParticipationError(eligibility);
+
+      if (authorizationError) {
         return {
           success: false as const,
-          error: "Your account cannot delete comments.",
+          error: authorizationError,
+        };
+      }
+
+      if (!user) {
+        return {
+          success: false as const,
+          error: "Your account could not be found.",
         };
       }
 
@@ -186,9 +392,22 @@ export async function deleteSocialComment(commentId: unknown) {
         };
       }
 
-      await tx.socialComment.delete({
-        where: { id: comment.id },
+     const deletion = await tx.socialComment.updateMany({
+        where: {
+          id: comment.id,
+          status: "VISIBLE",
+        },
+        data: {
+          status: "REMOVED",
+        },
       });
+
+      if (deletion.count !== 1) {
+        return {
+          success: false as const,
+          error: "Comment not found or already removed.",
+        };
+      }
 
       return {
         success: true as const,
@@ -196,7 +415,7 @@ export async function deleteSocialComment(commentId: unknown) {
     });
 
     if (result.success) {
-      revalidatePath("/home");
+      revalidatePath("/");
     }
 
     return result;

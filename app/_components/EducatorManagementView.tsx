@@ -547,13 +547,14 @@ export default function EducatorManagementView({ educators }: Props) {
             <table className="w-full min-w-[1000px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-border bg-muted/30">
-                  {[
+                                   {[
                     "Educator",
                     "Teaching details",
                     "Experience",
                     "Hourly rate",
                     "Date added",
-                    "Status",
+                    "Application",
+                    "Profile verification",
                     "Actions",
                   ].map((heading) => (
                     <th
@@ -634,8 +635,37 @@ export default function EducatorManagementView({ educators }: Props) {
                             educator.joinedAt,
                         )}
                       </td>
+                                           <td className="px-4 py-4">
+                        <StatusBadge
+                          status={
+                            educator.application?.status === "Pending"
+                              ? "Pending"
+                              : educator.application?.status === "Rejected"
+                                ? "Rejected"
+                                : educator.application?.status === "Approved"
+                                  ? "Approved"
+                                  : educator.status
+                          }
+                        />
+                      </td>
                       <td className="px-4 py-4">
-                        <StatusBadge status={educator.status} />
+                        {educator.profile ? (
+                          <span
+                            className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${
+                              educator.profile.verificationStatus === "Verified"
+                                ? "bg-emerald-50 text-emerald-700"
+                                : educator.profile.verificationStatus === "Rejected"
+                                  ? "bg-rose-50 text-rose-700"
+                                  : "bg-amber-50 text-amber-700"
+                            }`}
+                          >
+                            {educator.profile.verificationStatus}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">
+                            Not created
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-4 pr-5">
                         <div className="flex items-center gap-2">
@@ -901,6 +931,56 @@ export default function EducatorManagementView({ educators }: Props) {
                 </button>
               </div>
             )}
+
+          {selectedEducator.status === "Approved" &&
+  selectedEducator.profile &&
+  ["Pending", "Rejected"].includes(
+    selectedEducator.profile.verificationStatus,
+  ) && (
+                <div className="flex flex-col-reverse gap-2 border-t border-border pt-5 sm:flex-row sm:justify-end">
+                  <p className="text-sm font-medium text-foreground">
+  {selectedEducator.profile.verificationStatus === "Rejected"
+    ? "Previously rejected teaching profile"
+    : "Teaching profile awaiting verification"}
+</p>
+                 {selectedEducator.profile.verificationStatus === "Pending" && (
+  <button
+    type="button"
+    disabled={Boolean(busyKey)}
+    onClick={() =>
+      reviewLegacyProfile(selectedEducator, "reject")
+    }
+    className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-rose-200 px-4 text-sm font-medium text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
+  >
+    {busyKey === `legacy-${selectedEducator.profile.id}` ? (
+      <Loader2 className="h-4 w-4 animate-spin" />
+    ) : (
+      <XCircle className="h-4 w-4" />
+    )}
+    Reject teaching profile
+  </button>
+)}
+
+                  <button
+                    type="button"
+                    disabled={Boolean(busyKey)}
+                    onClick={() =>
+                      reviewLegacyProfile(selectedEducator, "verify")
+                    }
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-foreground px-4 text-sm font-medium text-background transition hover:opacity-90 disabled:opacity-50"
+                  >
+                    {busyKey === `legacy-${selectedEducator.profile.id}` ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="h-4 w-4" />
+                    )}
+                   {selectedEducator.profile.verificationStatus === "Rejected"
+  ? "Re-verify teaching profile"
+  : "Verify teaching profile"}
+                  </button>
+                </div>
+              )}
+
           </div>
         </Modal>
       )}

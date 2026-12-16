@@ -22,7 +22,6 @@ export async function GET() {
       where: {
         role: { in: ["TUTOR", "ADMIN"] },
         status: "Active",
-        verificationStatus: "Verified",
         teachingProfile: {
           is: { verificationStatus: "Verified" },
         },

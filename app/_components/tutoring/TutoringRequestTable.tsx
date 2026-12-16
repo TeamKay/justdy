@@ -47,6 +47,8 @@ type TutoringRequest = {
   assignedTutorId: string;
   assignedTutorName: string;
   assignedTutorEmail: string;
+  preferredTutorId: string;
+  preferredTutorName: string;
   assignedTutorContact: string;
   status: string;
   paymentStatus: string;
@@ -247,6 +249,14 @@ export default function TutoringRequestTable({
                     {formatDate(request.createdAt)}
                   </td>
                   <td className="w-92 min-w-92 px-5 py-4">
+                    <div className="mb-3 rounded-lg border border-blue-100 bg-blue-50/60 px-3 py-2 dark:border-blue-900 dark:bg-blue-950/30">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">
+                        Learner preference
+                      </p>
+                      <p className="mt-1 text-xs font-medium text-slate-700 dark:text-slate-200">
+                        {request.preferredTutorName || "No tutor preference"}
+                      </p>
+                    </div>
                     <div className="w-88 min-w-88">
                       <AssignTutorSelect
                         requestId={request.id}
@@ -483,7 +493,7 @@ export default function TutoringRequestTable({
                 />
               </section>
             </div>
-           
+
           </section>
         </div>
       ) : null}

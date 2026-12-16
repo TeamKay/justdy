@@ -1,10 +1,15 @@
 import { getDashboardData } from "@/app/(user)/dashboard/dashboard-data";
 import LearnerDashboard from "@/app/_components/LearnerDashboard";
 import TeacherDashboard from "@/app/_components/TeacherDashboard";
+import { redirect } from "next/navigation";
 
 export default async function DashboardPage() {
   const data = await getDashboardData();
   const { account } = data;
+
+  if (account.isLearner && !account.hasLearningProfile) {
+    redirect("/learner/setup?next=%2Fdashboard");
+  }
 
   const hasDashboard = account.isLearner || account.isTeacherAdmin;
 

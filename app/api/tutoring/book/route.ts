@@ -4,6 +4,7 @@ import Stripe from "stripe";
 import prisma from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { stripe } from "@/lib/stripe";
+import { CAPABILITIES, hasCapability } from "@/lib/auth/capabilities";
 
 const DEFAULT_CURRENCY = "usd";
 
@@ -100,14 +101,15 @@ export async function POST(request: Request) {
       );
     }
 
-    // ============================================================
-    // 4. VERIFY EDUCATOR
-    //
-    // Canonical authorization:
-    // active account + verified TeachingProfile + CAN_TUTOR.
-    //
-    // User.role is intentionally NOT used.
-    // ============================================================
+  // ============================================================
+  // 4. VERIFY EDUCATOR
+  //
+  // Canonical authorization:
+  // active account + verified TeachingProfile +
+  // TUTOR or ADMIN role through CAN_TUTOR.
+  //
+  // The shared capability helper is authoritative.
+  // ============================================================
 
     const educator = await prisma.user.findFirst({
       where: {
@@ -134,6 +136,18 @@ export async function POST(request: Request) {
     });
 
     if (!educator?.teachingProfile) {
+      return NextResponse.json(
+        { error: "This educator is not currently available for tutoring." },
+        { status: 404 },
+      );
+    }
+
+    const canTutor = await hasCapability(
+      educator.id,
+      CAPABILITIES.TUTOR,
+    );
+
+    if (!canTutor) {
       return NextResponse.json(
         { error: "This educator is not currently available for tutoring." },
         { status: 404 },
@@ -764,7 +778,8 @@ export async function POST(request: Request) {
               subject,
               gradeLevel,
               description: bookingDescription,
-
+              paymentAmount: amount,
+              paymentCurrency: currency,
               status: "PendingPayment",
               payoutStatus: "Unpaid",
             },

@@ -1,7 +1,12 @@
 
 "use client";
 
-export type R2UploadPurpose = "SOCIAL_POST" | "PROFILE_IMAGE";
+
+  export type R2UploadPurpose =
+  | "SOCIAL_POST"
+  | "SOCIAL_ANSWER"
+  | "PROFILE_IMAGE"
+  | "SOCIAL_STORY";
 
 export interface R2ClientUploadResult {
   id: string;

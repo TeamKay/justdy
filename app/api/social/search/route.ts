@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { headers } from "next/headers";
-
+import {
+  visibleSocialPostWhere,
+  getActiveSocialViewer,
+} from "@/lib/social/access";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
-import { getActiveSocialViewer } from "@/lib/social/access";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -48,47 +50,49 @@ export async function GET(request: Request) {
 
     const posts = await prisma.socialPost.findMany({
       where: {
-        status: "PUBLISHED",
-        visibility: "PUBLIC",
-        AND: words.map((word) => ({
-          content: {
-            contains: word,
-            mode: "insensitive",
-          },
-        })),
-        author: {
-          is: {
-            status: "Active",
-            socialProfile: {
-              is: {
-                status: "ACTIVE",
-              },
+        AND: [
+          visibleSocialPostWhere(viewer.id),
+
+          ...words.map((word) => ({
+            content: {
+              contains: word,
+              mode: "insensitive" as const,
             },
-            socialBlocksInitiated: {
-              none: { blockedId: viewer.id },
-            },
-            socialBlocksReceived: {
-              none: { blockerId: viewer.id },
-            },
-          },
-        },
-        OR: [
-          { postType: { not: "CHALLENGE" } },
+          })),
+
           {
-            postType: "CHALLENGE",
             author: {
               is: {
-                socialProfile: {
-                  is: {
-                    username: "justdy_official",
-                    status: "ACTIVE",
-                  },
+                socialBlocksInitiated: {
+                  none: { blockedId: viewer.id },
+                },
+                socialBlocksReceived: {
+                  none: { blockerId: viewer.id },
                 },
               },
             },
-            challenge: {
-              isNot: null,
-            },
+          },
+
+          {
+            OR: [
+              { postType: { not: "CHALLENGE" } },
+              {
+                postType: "CHALLENGE",
+                author: {
+                  is: {
+                    socialProfile: {
+                      is: {
+                        username: "justdy_official",
+                        status: "ACTIVE",
+                      },
+                    },
+                  },
+                },
+                challenge: {
+                  isNot: null,
+                },
+              },
+            ],
           },
         ],
       },
@@ -105,6 +109,7 @@ export async function GET(request: Request) {
         createdAt: true,
         author: {
           select: {
+            id: true,
             name: true,
             imageUrl: true,
             socialProfile: {
@@ -139,8 +144,7 @@ export async function GET(request: Request) {
             name: post.author.name,
             imageUrl: post.author.imageUrl,
             username: post.author.socialProfile?.username ?? null,
-            displayName:
-              post.author.socialProfile?.displayName ?? null,
+            displayName: post.author.socialProfile?.displayName ?? null,
           },
           challenge: post.challenge
             ? {

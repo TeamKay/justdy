@@ -49,6 +49,18 @@ export async function saveLearnerGrade(gradeLevel: string) {
       };
     }
 
+    const user = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { role: true },
+    });
+
+    if (!user || String(user.role).toUpperCase() !== "LEARNER") {
+      return {
+        success: false,
+        error: "Only learner accounts can save a learning grade.",
+      };
+    }
+
     await prisma.studentProfile.upsert({
       where: {
         userId: session.user.id,
@@ -63,6 +75,10 @@ export async function saveLearnerGrade(gradeLevel: string) {
     });
 
     revalidatePath("/");
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/learner");
+    revalidatePath("/dashboard/progress");
+    revalidatePath("/dashboard/sessions");
 
     return {
       success: true,
@@ -75,6 +91,63 @@ export async function saveLearnerGrade(gradeLevel: string) {
     return {
       success: false,
       error: "We couldn't save your grade. Please try again.",
+    };
+  }
+}
+
+export async function saveWeeklyLearningTarget(target: number) {
+  try {
+    const session = await auth.api.getSession({
+      headers: await headers(),
+    });
+
+    if (!session?.user?.id) {
+      return {
+        success: false,
+        error: "Please sign in to update your weekly learning target.",
+      };
+    }
+
+    if (!Number.isInteger(target) || target < 1 || target > 20) {
+      return {
+        success: false,
+        error: "Choose a weekly target between 1 and 20.",
+      };
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { role: true },
+    });
+
+    if (!user || String(user.role).toUpperCase() !== "LEARNER") {
+      return {
+        success: false,
+        error: "Only learner accounts can update a learning target.",
+      };
+    }
+
+    const profile = await prisma.studentProfile.update({
+      where: { userId: session.user.id },
+      data: { weeklyLearningTarget: target },
+      select: { weeklyLearningTarget: true },
+    });
+
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/learner");
+    revalidatePath("/dashboard/progress");
+
+    return {
+      success: true,
+      weeklyLearningTarget: profile.weeklyLearningTarget,
+      message: "Your weekly learning target has been updated.",
+    };
+  } catch (error) {
+    console.error("Save weekly learning target error:", error);
+
+    return {
+      success: false,
+      error: "We couldn't update your weekly target. Please try again.",
     };
   }
 }

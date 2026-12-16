@@ -1,10 +1,25 @@
+
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-
+import { syncLearningAchievements } from "@/lib/learning/achievements";
 import prisma from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
+
+export type DailyChallengeAttemptRecord = {
+  id: string;
+  submittedAt: Date;
+  isCorrect: boolean;
+  score: number | null;
+};
+
+export type UserAchievementRecord = {
+  id: string;
+  achievementKey: string;
+  earnedAt: Date;
+  metadata: unknown;
+};
 
 export async function getDashboardData() {
   const session = await auth.api.getSession({
@@ -23,6 +38,12 @@ export async function getDashboardData() {
       id: true,
       name: true,
       email: true,
+     studentProfile: {
+        select: {
+          gradeLevel: true,
+          weeklyLearningTarget: true,
+        },
+      },
       imageUrl: true,
       role: true,
       emailVerified: true,
@@ -55,12 +76,8 @@ export async function getDashboardData() {
   /*
    * LEARNER DASHBOARD DATA
    *
-   * Keep the upcoming lesson query small because it only powers
+   * Upcoming lessons are limited because they only power
    * the next-lessons section on the dashboard.
-   *
-   * The progress page uses a larger history window for activity,
-   * completed sessions, weekly trends, subject summaries, and
-   * tutor feedback.
    */
 
   const learnerBookingsPromise = isLearner
@@ -158,11 +175,10 @@ export async function getDashboardData() {
     : Promise.resolve([]);
 
   /*
-   * Retrieve a larger learner activity history so the progress page
-   * can calculate activity completion, scores, streaks, and trends.
+   * Learning activity history.
    *
-   * Keep the teacher/admin query empty because these records are
-   * only used by the learner progress experience.
+   * Only learner records are loaded here. The progress page uses
+   * these records for completion counts, scores, and weekly trends.
    */
   const learningActivitiesPromise = isLearner
     ? prisma.learningActivity.findMany({
@@ -175,6 +191,8 @@ export async function getDashboardData() {
         take: 365,
         select: {
           id: true,
+          metadata: true,
+          answers: true,
           activityType: true,
           status: true,
           score: true,
@@ -186,9 +204,34 @@ export async function getDashboardData() {
     : Promise.resolve([]);
 
   /*
-   * Learners need a larger completed-session history for their
-   * progress page, subject activity, learning streaks, and tutor
-   * feedback. Teacher dashboards retain the smaller recent list.
+   * Daily challenge history.
+   *
+   * Both correct and incorrect submissions count as genuine
+   * learning participation for streak calculations.
+   */
+  const dailyChallengeAttemptsPromise = isLearner
+    ? prisma.dailyChallengeAttempt.findMany({
+        where: {
+          userId,
+        },
+        orderBy: {
+          submittedAt: "desc",
+        },
+        take: 365,
+        select: {
+          id: true,
+          submittedAt: true,
+          isCorrect: true,
+          score: true,
+        },
+      })
+    : Promise.resolve([]);
+
+  /*
+   * Completed tutoring sessions.
+   *
+   * Learners receive a larger history for their progress page.
+   * Teachers/admins retain a smaller recent history.
    */
   const completedSessionsPromise = prisma.tutoringSession.findMany({
     where: {
@@ -207,6 +250,7 @@ export async function getDashboardData() {
       scheduledStart: true,
       scheduledEnd: true,
       topic: true,
+      endedAt: true,
       topicsCovered: true,
       strengths: true,
       needsPractice: true,
@@ -236,6 +280,10 @@ export async function getDashboardData() {
       },
     },
   });
+
+  /*
+   * TEACHER/ADMIN DATA
+   */
 
   const latestPayoutPromise = isTeacherAdmin
     ? prisma.payout.findFirst({
@@ -303,11 +351,16 @@ export async function getDashboardData() {
       )
     : Promise.resolve(null);
 
+  /*
+   * LOAD DASHBOARD DATA
+   */
+
   const [
     learnerBookings,
     teacherBookings,
     learningActivities,
     completedSessions,
+    dailyChallengeAttempts,
     latestPayout,
     adminStats,
   ] = await Promise.all([
@@ -315,29 +368,55 @@ export async function getDashboardData() {
     teacherBookingsPromise,
     learningActivitiesPromise,
     completedSessionsPromise,
+    dailyChallengeAttemptsPromise,
     latestPayoutPromise,
     adminStatsPromise,
   ]);
 
+  /*
+   * PERSISTENT LEARNING ACHIEVEMENTS
+   *
+   * Reconcile eligible achievements for learners and persist
+   * newly earned records in user_achievement.
+   *
+   * The achievement service uses skipDuplicates to prevent
+   * the same user from earning the same achievement twice.
+   */
+ const userAchievements = isLearner
+  ? await syncLearningAchievements(userId)
+  : [];
+
   return {
-    account: {
-      name: user.name ?? "there",
-      email: user.email,
-      imageUrl: user.imageUrl,
-      isLearner,
-      isTeacherAdmin,
-      teachingVerification: user.teachingProfile?.verificationStatus ?? null,
-      teachingHeadline: user.teachingProfile?.headline ?? null,
-    },
+   account: {
+    name: user.name ?? "there",
+    email: user.email,
+    imageUrl: user.imageUrl,
+    isLearner,
+    isTeacherAdmin,
+    hasLearningProfile: Boolean(user.studentProfile?.gradeLevel?.trim()),
+    weeklyLearningTarget:
+      user.studentProfile?.weeklyLearningTarget ?? 5,
+    teachingVerification:
+      user.teachingProfile?.verificationStatus ?? null,
+    teachingHeadline: user.teachingProfile?.headline ?? null,
+  },
+
     learnerUpcoming: learnerBookings,
     teacherUpcoming: teacherBookings,
+
     completedSessions,
     learningActivities,
+    dailyChallengeAttempts:
+      dailyChallengeAttempts as DailyChallengeAttemptRecord[],
+
+    userAchievements,
     latestPayout,
     adminStats,
+    weeklyLearningTarget:
+  user.studentProfile?.weeklyLearningTarget ?? 5,
 
-    // These remain empty because the current dashboard source does not
-    // populate client-growth or recent-client records yet.
+    // These remain empty because the current dashboard source
+    // does not populate client-growth or recent-client records yet.
     clientGrowth: [],
     recentClients: [],
   };

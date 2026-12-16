@@ -211,18 +211,22 @@
   --shadow-2xl: var(--shadow-2xl);
 }
 
+
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
 
-  html,
-  body {
-    @apply bg-background text-foreground;
+  html {
+    min-height: 100%;
+    background-color: #F7F8FC;
   }
 
   body {
     min-height: 100vh;
+    background-color: transparent;
+    @apply text-foreground;
   }
 }
 
@@ -838,3 +842,63 @@
   font-family: var(--font-marker-felt-wide), cursive;
 }
 
+
+/* Hide the community feed scrollbar without disabling scrolling. */
+.feed-scrollbar-hidden {
+  -ms-overflow-style: none !important;
+  scrollbar-width: none !important;
+}
+
+.feed-scrollbar-hidden::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/*
+ * Community feed scrollbar:
+ * Desktop: keep independent feed scrolling but hide the scrollbar.
+ * Mobile: the feed section does not create its own scroll container;
+ * the document/page handles scrolling naturally.
+ */
+@media (min-width: 1024px) {
+  [data-feed-scroll-root] {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+  }
+
+  [data-feed-scroll-root]::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+    background: transparent !important;
+  }
+}
+
+/* Hide page scrollbars on all screen sizes without disabling scrolling */
+html,
+body {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* Keep the independent desktop feed scrollbar hidden */
+@media (min-width: 1024px) {
+  [data-feed-scroll-root] {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+  }
+
+  [data-feed-scroll-root]::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+}

@@ -7,6 +7,10 @@ import { r2Storage } from "@/lib/storage/r2";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import {
+  evaluateSocialParticipationEligibility,
+  getSocialParticipationError,
+} from "@/lib/social/authorization-policy";
+import {
   createSocialPostSchema,
   updateSocialPostSchema,
 } from "@/lib/social/validation";
@@ -33,13 +37,21 @@ export async function createSocialPost(input: unknown) {
     };
   }
 
-  const { content, mediaIds, visibility, layout } = parsed.data;
+ const {
+  content,
+  mediaIds,
+  visibility,
+  layout,
+  postType,
+  category,
+} = parsed.data;
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
     select: {
       id: true,
       status: true,
+      emailVerified: true,
       socialProfile: {
         select: {
           id: true,
@@ -49,17 +61,23 @@ export async function createSocialPost(input: unknown) {
     },
   });
 
-  if (!user || user.status !== "Active") {
+  const eligibility =
+    evaluateSocialParticipationEligibility(user);
+
+  const authorizationError =
+    getSocialParticipationError(eligibility);
+
+  if (authorizationError) {
     return {
       success: false as const,
-      error: "Your account cannot publish posts.",
+      error: authorizationError,
     };
   }
 
-  if (!user.socialProfile || user.socialProfile.status !== "ACTIVE") {
+  if (!user) {
     return {
       success: false as const,
-      error: "You need an active social profile to publish.",
+      error: "Your account could not be found.",
     };
   }
 
@@ -90,43 +108,54 @@ export async function createSocialPost(input: unknown) {
           throw new Error("You can attach only one video to a post.");
         }
       }
+const createdPost = await tx.socialPost.create({
+  data: {
+    authorId: user.id,
+    content: content || null,
+    visibility,
+    layout,
+    postType,
+    status: "PUBLISHED",
+    publishedAt: new Date(),
 
-      const createdPost = await tx.socialPost.create({
-        data: {
-          authorId: user.id,
-          content: content || null,
-          visibility,
-          layout,
-          status: "PUBLISHED",
-          publishedAt: new Date(),
-          ...(mediaIds.length > 0 && {
-            media: {
-              create: mediaIds.map((mediaId, index) => ({
-                mediaId,
-                position: index,
-              })),
-            },
-          }),
+    ...(postType === "QUESTION" && {
+      question: {
+        create: {
+          category,
+          status: "OPEN",
         },
-        select: {
-          id: true,
-          content: true,
-          visibility: true,
-          status: true,
-          publishedAt: true,
-          createdAt: true,
-        },
-      });
+      },
+    }),
+
+    ...(mediaIds.length > 0 && {
+      media: {
+        create: mediaIds.map((mediaId, index) => ({
+          mediaId,
+          position: index,
+        })),
+      },
+    }),
+  },
+  select: {
+    id: true,
+    content: true,
+    visibility: true,
+    status: true,
+    postType: true,
+    publishedAt: true,
+    createdAt: true,
+  },
+});
 
       if (mediaIds.length > 0) {
         const updated = await tx.uploadedMedia.updateMany({
-         where: {
-                id: { in: mediaIds },
-                uploaderId: user.id,
-                purpose: "SOCIAL_POST",
-               type: { in: ["IMAGE", "VIDEO"] },
-                status: "UPLOADED",
-                },
+          where: {
+            id: { in: mediaIds },
+            uploaderId: user.id,
+            purpose: "SOCIAL_POST",
+            type: { in: ["IMAGE", "VIDEO"] },
+            status: "UPLOADED",
+          },
           data: {
             status: "ATTACHED",
           },
@@ -142,8 +171,7 @@ export async function createSocialPost(input: unknown) {
       return createdPost;
     });
 
-    revalidatePath("/home");
-
+   revalidatePath("/");
     return {
       success: true as const,
       post,
@@ -189,27 +217,34 @@ export async function deleteSocialPost(postId: unknown) {
       const user = await tx.user.findUnique({
         where: { id: session.user.id },
         select: {
+          id: true,
           status: true,
+          emailVerified: true,
           socialProfile: {
             select: { status: true },
           },
         },
       });
 
-      if (
-        !user ||
-        user.status !== "Active" ||
-        user.socialProfile?.status !== "ACTIVE"
-      ) {
-        throw new Error("Your account cannot delete posts.");
+      const eligibility =
+        evaluateSocialParticipationEligibility(user);
+
+      const authorizationError =
+        getSocialParticipationError(eligibility);
+
+      if (authorizationError) {
+        throw new Error(authorizationError);
+      }
+
+      if (!user) {
+        throw new Error("Your account could not be found.");
       }
 
       const deleted = await tx.socialPost.updateMany({
         where: {
           id: postId,
-          authorId: session.user.id,
+          authorId: user.id,
           status: "PUBLISHED",
-         
         },
         data: {
           status: "REMOVED",
@@ -225,7 +260,7 @@ export async function deleteSocialPost(postId: unknown) {
       return true;
     });
 
-    revalidatePath("/home");
+    revalidatePath("/");
 
     return {
       success: result,
@@ -265,32 +300,40 @@ export async function updateSocialPost(input: unknown) {
     };
   }
 
-const { postId, content, mediaIds, visibility, layout } = parsed.data;
+  const { postId, content, mediaIds, visibility, layout } = parsed.data;
 
   try {
     await prisma.$transaction(async (tx) => {
       const user = await tx.user.findUnique({
         where: { id: session.user.id },
         select: {
+          id: true,
           status: true,
+          emailVerified: true,
           socialProfile: {
             select: { status: true },
           },
         },
       });
 
-      if (
-        !user ||
-        user.status !== "Active" ||
-        user.socialProfile?.status !== "ACTIVE"
-      ) {
-        throw new Error("Your account cannot edit posts.");
+      const eligibility =
+        evaluateSocialParticipationEligibility(user);
+
+      const authorizationError =
+        getSocialParticipationError(eligibility);
+
+      if (authorizationError) {
+        throw new Error(authorizationError);
+      }
+
+      if (!user) {
+        throw new Error("Your account could not be found.");
       }
 
       const post = await tx.socialPost.findFirst({
         where: {
           id: postId,
-          authorId: session.user.id,
+          authorId: user.id,
           status: "PUBLISHED",
         },
         select: {
@@ -321,75 +364,74 @@ const { postId, content, mediaIds, visibility, layout } = parsed.data;
         (id) => !existingMediaIds.has(id),
       );
 
-     // Verify that retained media are still valid attachments
-// belonging to this user.
-let retainedVideoCount = 0;
+      // Verify that retained media are still valid attachments
+      // belonging to this user.
+      let retainedVideoCount = 0;
 
-if (retainedMediaIds.length > 0) {
-  const retainedMedia = await tx.socialPostMedia.findMany({
-    where: {
-      postId: post.id,
-      mediaId: { in: retainedMediaIds },
-      media: {
-        uploaderId: session.user.id,
-        purpose: "SOCIAL_POST",
-        type: { in: ["IMAGE", "VIDEO"] },
-        status: "ATTACHED",
-      },
-    },
-    select: {
-      mediaId: true,
-      media: {
-        select: {
-          type: true,
-        },
-      },
-    },
-  });
-
-  if (retainedMedia.length !== retainedMediaIds.length) {
-    throw new Error("One or more existing media files are invalid.");
-  }
-
-  retainedVideoCount = retainedMedia.filter(
-    (item) => item.media.type === "VIDEO",
-  ).length;
-}
-
-        // Verify that newly uploaded media belong to this user
-        // and have not already been attached elsewhere.
-        let newVideoCount = 0;
-
-        if (newMediaIds.length > 0) {
-          const newMedia = await tx.uploadedMedia.findMany({
-            where: {
-              id: { in: newMediaIds },
-              uploaderId: session.user.id,
+      if (retainedMediaIds.length > 0) {
+        const retainedMedia = await tx.socialPostMedia.findMany({
+          where: {
+            postId: post.id,
+            mediaId: { in: retainedMediaIds },
+            media: {
+              uploaderId: user.id,
               purpose: "SOCIAL_POST",
               type: { in: ["IMAGE", "VIDEO"] },
-              status: "UPLOADED",
+              status: "ATTACHED",
             },
-            select: {
-              id: true,
-              type: true,
+          },
+          select: {
+            mediaId: true,
+            media: {
+              select: {
+                type: true,
+              },
             },
-          });
+          },
+        });
 
-          if (newMedia.length !== newMediaIds.length) {
-            throw new Error(
-              "One or more new media files are invalid or already attached.",
-            );
-          }
-
-          newVideoCount = newMedia.filter(
-            (item) => item.type === "VIDEO",
-          ).length;
+        if (retainedMedia.length !== retainedMediaIds.length) {
+          throw new Error("One or more existing media files are invalid.");
         }
 
-        if (retainedVideoCount + newVideoCount > 1) {
-          throw new Error("You can attach only one video to a post.");
+        retainedVideoCount = retainedMedia.filter(
+          (item) => item.media.type === "VIDEO",
+        ).length;
+      }
+
+      // Verify that newly uploaded media belong to this user
+      // and have not already been attached elsewhere.
+      let newVideoCount = 0;
+
+      if (newMediaIds.length > 0) {
+        const newMedia = await tx.uploadedMedia.findMany({
+          where: {
+            id: { in: newMediaIds },
+            uploaderId: user.id,
+            purpose: "SOCIAL_POST",
+            type: { in: ["IMAGE", "VIDEO"] },
+            status: "UPLOADED",
+          },
+          select: {
+            id: true,
+            type: true,
+          },
+        });
+
+        if (newMedia.length !== newMediaIds.length) {
+          throw new Error(
+            "One or more new media files are invalid or already attached.",
+          );
         }
 
+        newVideoCount = newMedia.filter(
+          (item) => item.type === "VIDEO",
+        ).length;
+      }
+
+      if (retainedVideoCount + newVideoCount > 1) {
+        throw new Error("You can attach only one video to a post.");
+      }
 
       const removedMediaIds = post.media
         .map((attachment) => attachment.mediaId)
@@ -406,7 +448,7 @@ if (retainedMediaIds.length > 0) {
         await tx.uploadedMedia.updateMany({
           where: {
             id: { in: removedMediaIds },
-            uploaderId: session.user.id,
+            uploaderId: user.id,
             purpose: "SOCIAL_POST",
             type: { in: ["IMAGE", "VIDEO"] },
             status: "ATTACHED",
@@ -433,7 +475,7 @@ if (retainedMediaIds.length > 0) {
         const updated = await tx.uploadedMedia.updateMany({
           where: {
             id: { in: newMediaIds },
-            uploaderId: session.user.id,
+            uploaderId: user.id,
             purpose: "SOCIAL_POST",
             type: { in: ["IMAGE", "VIDEO"] },
             status: "UPLOADED",
@@ -454,7 +496,7 @@ if (retainedMediaIds.length > 0) {
         where: {
           id: post.id,
         },
-       data: {
+        data: {
           content: content || null,
           visibility,
           layout,
@@ -462,7 +504,7 @@ if (retainedMediaIds.length > 0) {
       });
     });
 
-    revalidatePath("/home");
+    revalidatePath("/");
 
     return {
       success: true as const,
@@ -520,7 +562,7 @@ export async function cleanupUnattachedSocialPostMedia(
           status: "UPLOADED",
           posts: { none: {} },
         },
-       select: {
+        select: {
           id: true,
           storageKey: true,
         },
@@ -555,10 +597,9 @@ export async function cleanupUnattachedSocialPostMedia(
       return eligibleMedia;
     });
 
-    
     const deletionResults = await Promise.allSettled(
       reservedMedia.map((media) =>
-       r2Storage.delete(media.storageKey),
+        r2Storage.delete(media.storageKey),
       ),
     );
 
@@ -566,7 +607,7 @@ export async function cleanupUnattachedSocialPostMedia(
       .map((result, index) => ({
         result,
         mediaId: reservedMedia[index].id,
-       key: reservedMedia[index].storageKey,
+        key: reservedMedia[index].storageKey,
       }))
       .filter(
         (item) => item.result.status === "rejected",
@@ -589,37 +630,36 @@ export async function cleanupUnattachedSocialPostMedia(
       );
     }
 
+    const removed = await prisma.uploadedMedia.deleteMany({
+      where: {
+        id: { in: reservedMedia.map((media) => media.id) },
+        uploaderId: session.user.id,
+        purpose: "SOCIAL_POST",
+        status: "DELETING",
+        posts: { none: {} },
+      },
+    });
 
-const removed = await prisma.uploadedMedia.deleteMany({
-  where: {
-    id: { in: reservedMedia.map((media) => media.id) },
-    uploaderId: session.user.id,
-    purpose: "SOCIAL_POST",
-    status: "DELETING",
-    posts: { none: {} },
-  },
-});
+    if (removed.count !== reservedMedia.length) {
+      console.error(
+        "Some media files were deleted from storage but their database records remain.",
+        {
+          expected: reservedMedia.length,
+          removed: removed.count,
+        },
+      );
 
-if (removed.count !== reservedMedia.length) {
-  console.error(
-    "Some media files were deleted from storage but their database records remain.",
-    {
-      expected: reservedMedia.length,
-      removed: removed.count,
-    },
-  );
+      return {
+        success: false as const,
+        error:
+          "Storage deletion succeeded, but database cleanup was incomplete. Please contact support.",
+      };
+    }
 
-  return {
-    success: false as const,
-    error:
-      "Storage deletion succeeded, but database cleanup was incomplete. Please contact support.",
-  };
-}
-
-return {
-  success: true as const,
-  deletedCount: removed.count,
-};
+    return {
+      success: true as const,
+      deletedCount: removed.count,
+    };
   } catch (error) {
     console.error("Social media cleanup reservation error:", error);
 

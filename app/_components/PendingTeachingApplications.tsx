@@ -276,7 +276,7 @@ export default function PendingTeachingApplications({
 
                     <div className="shrink-0">
                       <EducatorVerificationActions
-                        educatorId={application.userId}
+                        educatorId={application.id}
                         status={application.verificationStatus}
                         onComplete={refreshAfterAction}
                       />

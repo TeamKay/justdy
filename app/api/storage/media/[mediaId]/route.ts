@@ -1,14 +1,12 @@
-
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
-import {
-  createR2DownloadUrl,
-} from "@/lib/storage/r2";
+import { createR2DownloadUrl } from "@/lib/storage/r2";
 import {
   getActiveSocialViewer,
+  publicSocialPostWhere,
   visibleSocialPostWhere,
 } from "@/lib/social/access";
 
@@ -29,13 +27,6 @@ export async function GET(
       headers: await headers(),
     });
 
-    if (!session?.user?.id) {
-      return NextResponse.json(
-        { error: "Authentication required." },
-        { status: 401 },
-      );
-    }
-
     const { mediaId } = await context.params;
 
     if (!mediaId || typeof mediaId !== "string") {
@@ -45,40 +36,140 @@ export async function GET(
       );
     }
 
-    // Only active social users may access social-post media.
-    const viewer = await getActiveSocialViewer(session.user.id);
+    const viewerId = session?.user?.id ?? null;
+    const viewer = viewerId
+      ? await getActiveSocialViewer(viewerId)
+      : null;
 
-    if (!viewer) {
-      return NextResponse.json(
-        { error: "Media not found." },
-        { status: 404 },
-      );
-    }
+    const accessiblePostWhere = viewer
+      ? visibleSocialPostWhere(viewer.id)
+      : publicSocialPostWhere;
 
-    // Find the media only when it is attached to a post
-    // that this viewer is permitted to access.
+    const now = new Date();
+
+    const storyVisibilityWhere = viewer
+      ? {
+          OR: [
+            // Authors can view their own Stories, including ONLY_ME.
+            { authorId: viewer.id },
+            // PUBLIC Stories are available to eligible active viewers.
+            { visibility: "PUBLIC" as const },
+            // FOLLOWERS Stories require an accepted follow.
+            {
+              visibility: "FOLLOWERS" as const,
+              author: {
+                is: {
+                  socialFollowsReceived: {
+                    some: {
+                      followerId: viewer.id,
+                      status: "ACCEPTED" as const,
+                    },
+                  },
+                },
+              },
+            },
+          ],
+        }
+      : {
+          // Guests and accounts without an active social profile
+          // can only retrieve PUBLIC Stories.
+          visibility: "PUBLIC" as const,
+        };
+
+
+        if (viewerId && !viewer) {
+  return NextResponse.json(
+    { error: "An active Justdy social profile is required." },
+    {
+      status: 403,
+      headers: {
+        "Cache-Control": "private, no-store",
+      },
+    },
+  );
+}
+
+    const storyAuthorWhere = {
+      is: {
+        status: "Active" as const,
+        socialProfile: {
+          is: {
+            status: "ACTIVE" as const,
+          },
+        },
+        ...(viewerId
+          ? {
+              socialBlocksInitiated: {
+                none: {
+                  blockedId: viewerId,
+                },
+              },
+              socialBlocksReceived: {
+                none: {
+                  blockerId: viewerId,
+                },
+              },
+            }
+          : {}),
+      },
+    };
+
     const media = await prisma.uploadedMedia.findFirst({
       where: {
         id: mediaId,
-        purpose: "SOCIAL_POST",
-        status: {
-          in: ["UPLOADED", "ATTACHED"],
-        },
-        type: {
-          in: ["IMAGE", "VIDEO"],
-        },
-
-       posts: {
-          some: {
-            post: {
-              is: {
-                ...visibleSocialPostWhere(session.user.id),
+        status: "ATTACHED",
+        OR: [
+          {
+            purpose: "SOCIAL_POST",
+            type: {
+              in: ["IMAGE", "VIDEO"],
+            },
+            posts: {
+              some: {
+                post: {
+                  is: accessiblePostWhere,
+                },
               },
             },
           },
-        },
+          {
+            purpose: "SOCIAL_ANSWER",
+            type: "IMAGE",
+            answerAttachments: {
+              some: {
+                answer: {
+                  is: {
+                    status: "VISIBLE",
+                    question: {
+                      is: {
+                        post: {
+                          is: accessiblePostWhere,
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          {
+            purpose: "SOCIAL_STORY",
+            type: {
+              in: ["IMAGE", "VIDEO"],
+            },
+            story: {
+              is: {
+                status: "ACTIVE",
+                expiresAt: {
+                  gt: now,
+                },
+                author: storyAuthorWhere,
+                ...storyVisibilityWhere,
+              },
+            },
+          },
+        ],
       },
-
       select: {
         storageKey: true,
       },
@@ -106,7 +197,9 @@ export async function GET(
     console.error("R2 media delivery error:", error);
 
     return NextResponse.json(
-      { error: "Unable to retrieve this media." },
+      {
+        error: "Unable to retrieve this media.",
+      },
       { status: 500 },
     );
   }

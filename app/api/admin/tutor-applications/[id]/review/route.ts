@@ -309,7 +309,7 @@ export async function POST(
           currency: application.currency,
           subjects: application.subjects ?? undefined,
           gradeLevels: application.gradeLevels ?? undefined,
-          verificationStatus: "Verified",
+          verificationStatus: "Pending",
         },
       });
     });

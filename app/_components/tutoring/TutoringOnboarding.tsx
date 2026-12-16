@@ -49,6 +49,11 @@ type IntakeResponse = {
   error?: string;
 };
 
+type PreferredTutor = {
+  id: string;
+  name: string;
+};
+
 function ReviewRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-1 border-b border-slate-100 py-3 sm:flex-row sm:items-start sm:justify-between">
@@ -83,6 +88,10 @@ export default function TutoringOnboarding({
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [requestId, setRequestId] = useState("");
+  const [preferredTutorId, setPreferredTutorId] = useState("");
+  const [preferredTutor, setPreferredTutor] =
+  useState<PreferredTutor | null>(null);
+  const [preferredTutorLoading, setPreferredTutorLoading] = useState(false);
 
   const fieldClass =
     "mt-1.5 h-12 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-emerald-700 focus:bg-white focus:ring-4 focus:ring-emerald-100/80";
@@ -134,6 +143,78 @@ export default function TutoringOnboarding({
 
     return () => window.cancelAnimationFrame(frame);
   }, [preferredCallDate]);
+
+    useEffect(() => {
+    if (embedded) return;
+
+    const params = new URLSearchParams(window.location.search);
+    const tutorId = params.get("preferredTutorId")?.trim();
+
+    if (!tutorId) return;
+
+    const controller = new AbortController();
+
+    const frame = window.requestAnimationFrame(() => {
+      setPreferredTutorId(tutorId);
+      setPreferredTutorLoading(true);
+    });
+
+    async function loadPreferredTutor() {
+      try {
+        const response = await fetch("/api/public/tutors", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error("Unable to verify the selected tutor.");
+        }
+
+        const tutors = Array.isArray(data?.tutors) ? data.tutors : [];
+        const tutor = tutors.find(
+          (item: { id?: string }) => item.id === tutorId,
+        );
+
+        if (!tutor || typeof tutor.name !== "string") {
+          setPreferredTutorId("");
+          setPreferredTutor(null);
+          toast.error(
+            "This tutor is no longer available. You can continue without selecting a tutor.",
+          );
+          return;
+        }
+
+        setPreferredTutor({
+          id: tutor.id,
+          name: tutor.name,
+        });
+      } catch (error) {
+        if (controller.signal.aborted) return;
+
+        setPreferredTutorId("");
+        setPreferredTutor(null);
+
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Unable to verify the selected tutor.",
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setPreferredTutorLoading(false);
+        }
+      }
+    }
+
+    void loadPreferredTutor();
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      controller.abort();
+    };
+  }, [embedded]);
 
   const calendarMonthDate = new Date(
     calendarMonth.year,
@@ -241,6 +322,7 @@ export default function TutoringOnboarding({
         credentials: "same-origin",
         body: JSON.stringify({
           gradeLevel,
+          preferredTutorId: preferredTutorId || null,
           studentName: studentName.trim(),
           enrollmentType,
           guardianName:
@@ -389,7 +471,7 @@ export default function TutoringOnboarding({
         >
           <X className="h-5 w-5" />
         </button>
-       
+
         <div className="mx-auto w-full max-w-3xl lg:px-4 pt-15">
           <header className="mb-7 text-center">
             <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-2xl">
@@ -878,6 +960,14 @@ export default function TutoringOnboarding({
                       <ReviewRow
                         label="Preferred call date and time"
                         value={callDateLabel}
+                      />
+                      <ReviewRow
+                        label="Preferred tutor"
+                        value={
+                          preferredTutorLoading
+                            ? "Verifying selected tutor..."
+                            : preferredTutor?.name || "No tutor preference"
+                        }
                       />
                     </dl>
                     <p className="mt-4 text-xs leading-5 text-slate-500">

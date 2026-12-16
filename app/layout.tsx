@@ -21,8 +21,22 @@ const markerFeltWide = localFont({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
+  ),
   title: "Learn Math online with confidence | Justdy",
   description: "Math made with fun; let's figure it out together",
+  openGraph: {
+    siteName: "Justdy",
+    type: "website",
+    title: "Learn Math online with confidence | Justdy",
+    description: "Math made with fun; let's figure it out together",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Learn Math online with confidence | Justdy",
+    description: "Math made with fun; let's figure it out together",
+  },
 };
 
 export default function RootLayout({

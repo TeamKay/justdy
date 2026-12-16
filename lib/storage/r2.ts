@@ -9,7 +9,7 @@ import {
 } from "@aws-sdk/client-s3";
 
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-
+import { fileTypeFromBuffer } from "file-type";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 
@@ -181,14 +181,20 @@ export type R2UploadPurpose =
   | "PROFILE_IMAGE"
   | "GENERAL"
   | "EDUCATIONAL_RESOURCE"
-  | "DELIVERABLE";
+  | "SOCIAL_ANSWER"
+  | "DELIVERABLE"
+  | "SOCIAL_STORY";
+
+
 
 const R2_UPLOAD_LIMITS: Record<R2UploadPurpose, number> = {
   SOCIAL_POST: 256 * 1024 * 1024,
   PROFILE_IMAGE: 5 * 1024 * 1024,
   GENERAL: 256 * 1024 * 1024,
   EDUCATIONAL_RESOURCE: 512 * 1024 * 1024,
+  SOCIAL_ANSWER: 10 * 1024 * 1024,
   DELIVERABLE: 512 * 1024 * 1024,
+  SOCIAL_STORY: 256 * 1024 * 1024,
 };
 
 const R2_UPLOAD_EXPIRY_SECONDS = 300;
@@ -216,6 +222,16 @@ function validateUploadMimeType(
       "video/webm",
       "video/quicktime",
     ],
+    SOCIAL_STORY: [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/avif",
+  "image/gif",
+  "video/mp4",
+  "video/webm",
+  "video/quicktime",
+],
 
     GENERAL: [
       "image/jpeg",
@@ -251,6 +267,12 @@ function validateUploadMimeType(
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       "application/vnd.openxmlformats-officedocument.presentationml.presentation",
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ],
+    SOCIAL_ANSWER: [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/avif",
     ],
 
     DELIVERABLE: [
@@ -371,6 +393,32 @@ export async function verifyR2Upload(input: {
 
   if (result.ContentType !== expectedMimeType) {
     throw new Error("Uploaded file type does not match the request.");
+  }
+
+    validateUploadMimeType(purpose, expectedMimeType);
+
+  if ( purpose === "PROFILE_IMAGE" ||
+  purpose === "SOCIAL_STORY") {
+    const headerResult = await getR2Client().send(
+      new GetObjectCommand({
+        Bucket: config.bucketName,
+        Key: key,
+        Range: "bytes=0-4100",
+      }),
+    );
+
+    if (!headerResult.Body) {
+      throw new Error("Uploaded profile image could not be inspected.");
+    }
+
+    const headerBytes = await headerResult.Body.transformToByteArray();
+    const detectedType = await fileTypeFromBuffer(headerBytes);
+
+    if (!detectedType || detectedType.mime !== expectedMimeType) {
+      throw new Error(
+        "The uploaded profile image content does not match its declared file type.",
+      );
+    }
   }
 
   return {

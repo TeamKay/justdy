@@ -415,6 +415,30 @@ export async function processGuestTutoringBooking(
           );
         }
 
+        // Revalidate the stored payment snapshot inside the transaction.
+          if (
+            !Number.isInteger(current.amount) ||
+            current.amount <= 0 ||
+            !current.currency?.trim()
+          ) {
+            throw new Error("Guest checkout has an invalid payment snapshot.");
+          }
+
+          if (session.amount_total !== current.amount) {
+            throw new Error(
+              "Stripe amount does not match the guest checkout snapshot.",
+            );
+          }
+
+          if (
+            session.currency?.toLowerCase() !==
+            current.currency.toLowerCase()
+          ) {
+            throw new Error(
+              "Stripe currency does not match the guest checkout snapshot.",
+            );
+          }
+
         // Lock the availability row to serialize bookings
         // using the same educator availability window.
         await tx.$queryRaw`
@@ -455,24 +479,29 @@ export async function processGuestTutoringBooking(
           throw new Error("GUEST_SLOT_CONFLICT");
         }
 
-        const booking = await tx.booking.create({
-          data: {
-            studentId: learner.id,
-            educatorId: current.educatorId,
-            serviceId: current.serviceId,
-            availabilityId: current.availabilityId,
-            startTime: current.startTime,
-            endTime: current.endTime,
-            subject: current.subject,
-            gradeLevel: current.gradeLevel,
-            description: current.description,
-            status: "Scheduled",
-            payoutStatus: "Unpaid",
-            stripeSessionId: session.id,
-            paymentIntentId,
-          },
-          select: { id: true },
-        });
+     const booking = await tx.booking.create({
+        data: {
+          studentId: learner.id,
+          educatorId: current.educatorId,
+          serviceId: current.serviceId,
+          availabilityId: current.availabilityId,
+          startTime: current.startTime,
+          endTime: current.endTime,
+          subject: current.subject,
+          gradeLevel: current.gradeLevel,
+          description: current.description,
+
+          // Preserve the exact payment agreed and received at guest checkout.
+          paymentAmount: current.amount,
+          paymentCurrency: current.currency.toLowerCase(),
+
+          status: "Scheduled",
+          payoutStatus: "Unpaid",
+          stripeSessionId: session.id,
+          paymentIntentId,
+        },
+        select: { id: true },
+      });
 
         finalizedBookingId = booking.id;
 
@@ -767,15 +796,19 @@ export async function expireGuestTutoringCheckout(
 
   if (!guestCheckoutId) return false;
 
-  await prisma.guestTutoringCheckout.updateMany({
-    where: {
-      id: guestCheckoutId,
-      status: "PendingPayment",
-    },
-    data: {
-      status: "Expired",
-    },
-  });
+ await prisma.guestTutoringCheckout.updateMany({
+  where: {
+    id: guestCheckoutId,
+    status: "PendingPayment",
+    OR: [
+      { stripeSessionId: null },
+      { stripeSessionId: session.id },
+    ],
+  },
+  data: {
+    status: "Expired",
+  },
+});
 
   return true;
 }

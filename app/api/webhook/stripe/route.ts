@@ -1038,7 +1038,10 @@ export async function POST(req: Request) {
 
         if (!finalEducatorId) {
           const educatorCandidates = await tx.user.findMany({
-            where: { verificationStatus: "Verified" },
+            where: {
+                role: { in: ["TUTOR", "ADMIN"] },
+                status: "Active",
+              },
             take: 50,
           });
           const fallback =

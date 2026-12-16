@@ -10,7 +10,7 @@ import {
   EmptyState,
 } from "@/app/_components/DashboardShared";
 
-
+import { getLearningNextStep } from "@/lib/learning/next-step";
 import {
   ArrowRight,
   BookOpen,
@@ -18,6 +18,7 @@ import {
   CheckCircle2,
   Clock3,
   GraduationCap,
+  Lightbulb,
   Sparkles,
   Target,
   TrendingUp,
@@ -32,6 +33,12 @@ type LearnerDashboardProps = {
   upcoming: UpcomingLearnerLesson[];
   activities: LearningActivity[];
   completedSessions: CompletedSession[];
+  dailyChallengeAttempts?: {
+    id: string;
+    submittedAt: Date;
+    isCorrect: boolean;
+    score: number | null;
+  }[];
   showWelcome?: boolean;
 };
 
@@ -312,6 +319,63 @@ function NextLessonCard({
   );
 }
 
+function LearningNextStepCard({
+  completedSessions,
+}: {
+  completedSessions: CompletedSession[];
+}) {
+  const recommendation = getLearningNextStep(completedSessions);
+
+  return (
+    <section className="rounded-2xl border border-[#E7EEE4] bg-white p-5 shadow-sm sm:rounded-[1.5rem] sm:p-7">
+      <div className="flex items-start gap-4">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FFF2D9] text-[#B27B28]">
+          <Lightbulb className="h-5 w-5" />
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#9A742F]">
+            Your learning focus
+          </p>
+
+          <h2 className="mt-1 text-lg font-bold text-[#20442C]">
+            Your next learning step
+          </h2>
+
+          <p className="mt-3 text-sm leading-6 text-muted-foreground">
+            {recommendation.message}
+          </p>
+
+          {recommendation.lessonTitle ? (
+            <p className="mt-2 text-xs font-medium text-muted-foreground">
+              Lesson: {recommendation.lessonTitle}
+            </p>
+          ) : null}
+
+          {recommendation.recordedAt ? (
+            <p className="mt-1 text-xs text-muted-foreground">
+              Based on tutor feedback from{" "}
+              {formatDate(recommendation.recordedAt)}
+            </p>
+          ) : (
+            <p className="mt-1 text-xs text-muted-foreground">
+              No specific tutor recommendation has been recorded yet.
+            </p>
+          )}
+
+          <Link
+            href="/dashboard/progress"
+            className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400"
+          >
+            Review your progress
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function LearningProgress({
   activities,
   completedSessions,
@@ -550,11 +614,134 @@ function RecentLearning({
   );
 }
 
+function DailyChallengeHistory({
+  attempts,
+}: {
+  attempts: {
+    id: string;
+    submittedAt: Date;
+    isCorrect: boolean;
+    score: number | null;
+  }[];
+}) {
+  const recentAttempts = [...attempts]
+    .sort(
+      (a, b) =>
+        new Date(b.submittedAt).getTime() -
+        new Date(a.submittedAt).getTime(),
+    )
+    .slice(0, 5);
+
+  return (
+    <section className="rounded-2xl border border-[#E7EEE4] bg-white p-5 shadow-sm sm:p-7">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wider text-[#55924D]">
+            Daily practice
+          </p>
+          <h2 className="mt-1 text-xl font-bold text-[#20442C]">
+            My challenge history
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Your recent daily learning challenges and results.
+          </p>
+        </div>
+
+        <span className="rounded-full bg-[#E5F4E6] px-3 py-1.5 text-xs font-bold text-[#39804A]">
+          {attempts.length} {attempts.length === 1 ? "attempt" : "attempts"}
+        </span>
+      </div>
+
+      {recentAttempts.length === 0 ? (
+        <div className="mt-5 rounded-xl bg-muted/40 px-4 py-7 text-center">
+          <Target className="mx-auto h-7 w-7 text-muted-foreground" />
+          <p className="mt-2 font-semibold text-foreground">
+            Your challenge journey starts here
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Complete a daily challenge to see your results here.
+          </p>
+          <Link
+            href="/"
+            className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-700"
+          >
+            Find today&apos;s challenge
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+      ) : (
+        <>
+          <div className="mt-5 divide-y divide-border/70">
+            {recentAttempts.map((attempt) => (
+              <div
+                key={attempt.id}
+                className="flex flex-col gap-3 py-4 first:pt-0 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                      attempt.isCorrect
+                        ? "bg-emerald-50 text-emerald-700"
+                        : "bg-sky-50 text-sky-700"
+                    }`}
+                  >
+                    {attempt.isCorrect ? (
+                      <CheckCircle2 className="h-5 w-5" />
+                    ) : (
+                      <Target className="h-5 w-5" />
+                    )}
+                  </div>
+
+                  <div>
+                    <p className="font-semibold text-foreground">
+                      Daily learning challenge
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {formatDate(new Date(attempt.submittedAt))}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 sm:justify-end">
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                      attempt.isCorrect
+                        ? "bg-emerald-50 text-emerald-700"
+                        : "bg-sky-50 text-sky-700"
+                    }`}
+                  >
+                    {attempt.isCorrect ? "Correct" : "Keep practising"}
+                  </span>
+
+                  <span className="text-sm font-bold text-[#315B3A]">
+                    {attempt.score ?? 0} points
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-3 border-t border-border/70 pt-4">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-700"
+            >
+              Take today&apos;s challenge
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 export default function LearnerDashboard({
   account,
   upcoming,
   completedSessions,
   activities,
+  dailyChallengeAttempts = [],
   showWelcome = true,
 }: LearnerDashboardProps) {
   const firstName = account.name?.trim().split(/\s+/)[0] || "there";
@@ -674,7 +861,8 @@ export default function LearnerDashboard({
       </section>
 
       <NextLessonCard lesson={upcoming[0]} />
-    
+
+      <LearningNextStepCard completedSessions={completedSessions} />
 
       <LearningProgress
         activities={activities}
@@ -685,6 +873,8 @@ export default function LearnerDashboard({
         activities={activities}
         completedSessions={completedSessions}
       />
+
+      <DailyChallengeHistory attempts={dailyChallengeAttempts} />
 
     <section className="rounded-2xl border border-[#E7EEE4] bg-white p-4 shadow-[0_5px_22px_rgba(35,70,40,0.035)] sm:rounded-[1.7rem] sm:p-8">
         <div className="flex items-start gap-3">

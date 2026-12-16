@@ -33,13 +33,77 @@ type RecordVideoWatchEventInput = {
 
 const MAX_WATCH_DELTA_MS = 15_000;
 
+const VALID_EVENTS: VideoWatchEventType[] = [
+  "IMPRESSION",
+  "PLAY",
+  "PROGRESS",
+  "COMPLETE",
+  "SKIP",
+];
+
+const VALID_PROVIDERS: VideoWatchProvider[] = [
+  "YOUTUBE",
+  "TIKTOK",
+  "FACEBOOK",
+  "DIRECT",
+];
+
 function isValidSessionKey(value: string) {
   return /^[a-zA-Z0-9_-]{16,64}$/.test(value);
+}
+
+function isValidOptionalNumber(
+  value: unknown,
+  maximum?: number,
+): value is number | undefined {
+  if (value === undefined) return true;
+
+  return (
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    value >= 0 &&
+    (maximum === undefined || value <= maximum)
+  );
+}
+
+function isValidInput(
+  input: unknown,
+): input is RecordVideoWatchEventInput {
+  if (
+    !input ||
+    typeof input !== "object" ||
+    Array.isArray(input)
+  ) {
+    return false;
+  }
+
+  const value = input as Record<string, unknown>;
+
+  return (
+    typeof value.postId === "string" &&
+    value.postId.trim().length >= 1 &&
+    value.postId.length <= 191 &&
+    typeof value.sessionKey === "string" &&
+    isValidSessionKey(value.sessionKey) &&
+    typeof value.event === "string" &&
+    VALID_EVENTS.includes(value.event as VideoWatchEventType) &&
+    typeof value.provider === "string" &&
+    VALID_PROVIDERS.includes(value.provider as VideoWatchProvider) &&
+    isValidOptionalNumber(value.watchedMs) &&
+    isValidOptionalNumber(value.progressPercent, 100)
+  );
 }
 
 export async function recordVideoWatchEvent(
   input: RecordVideoWatchEventInput,
 ): Promise<{ success: true } | { success: false; error: string }> {
+  if (!isValidInput(input)) {
+    return {
+      success: false,
+      error: "Invalid video activity.",
+    };
+  }
+
   const session = await auth.api.getSession({
     headers: await headers(),
   });
@@ -62,34 +126,15 @@ export async function recordVideoWatchEvent(
     };
   }
 
-  if (
-    typeof input.postId !== "string" ||
-    input.postId.length < 1 ||
-    input.postId.length > 191 ||
-    !isValidSessionKey(input.sessionKey) ||
-    !["IMPRESSION", "PLAY", "PROGRESS", "COMPLETE", "SKIP"].includes(
-      input.event,
-    ) ||
-    !["YOUTUBE", "TIKTOK", "FACEBOOK", "DIRECT"].includes(input.provider)
-  ) {
-    return {
-      success: false,
-      error: "Invalid video activity.",
-    };
-  }
-
   const watchedMs =
     input.event === "PROGRESS" || input.event === "COMPLETE"
       ? Math.min(
           MAX_WATCH_DELTA_MS,
-          Math.max(0, Math.floor(Number(input.watchedMs) || 0)),
+          Math.floor(input.watchedMs ?? 0),
         )
       : 0;
 
-  const progressPercent = Math.min(
-    100,
-    Math.max(0, Math.floor(Number(input.progressPercent) || 0)),
-  );
+  const progressPercent = Math.floor(input.progressPercent ?? 0);
 
   const visibleVideoPost = await prisma.socialPost.findFirst({
     where: {
@@ -180,6 +225,29 @@ export async function recordVideoWatchEvent(
 
       if (existing && existing.postId !== input.postId) {
         throw new Error("WATCH_SESSION_POST_MISMATCH");
+      }
+
+      // Progress and completion must belong to an existing playback session.
+      if (
+        (input.event === "PROGRESS" || input.event === "COMPLETE") &&
+        !existing?.firstPlayedAt
+      ) {
+        throw new Error(
+          input.event === "PROGRESS"
+            ? "WATCH_PROGRESS_WITHOUT_PLAY"
+            : "WATCH_COMPLETION_WITHOUT_PLAY",
+        );
+      }
+
+      if (input.event === "COMPLETE") {
+        if (existing!.maxProgressPercent < 90) {
+          throw new Error("WATCH_COMPLETION_BELOW_THRESHOLD");
+        }
+
+        // Do not credit or record completion more than once.
+        if (existing!.completedAt) {
+          return;
+        }
       }
 
       const eventTime = new Date();
@@ -275,7 +343,12 @@ export async function recordVideoWatchEvent(
   } catch (error) {
     if (
       error instanceof Error &&
-      error.message === "WATCH_SESSION_POST_MISMATCH"
+      [
+        "WATCH_SESSION_POST_MISMATCH",
+        "WATCH_PROGRESS_WITHOUT_PLAY",
+        "WATCH_COMPLETION_WITHOUT_PLAY",
+        "WATCH_COMPLETION_BELOW_THRESHOLD",
+      ].includes(error.message)
     ) {
       return {
         success: false,

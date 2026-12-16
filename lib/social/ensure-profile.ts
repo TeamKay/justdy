@@ -60,7 +60,7 @@ export async function ensureSocialProfileForUser(userId: string) {
           userId: user.id,
           username,
           displayName,
-          isPrivate: true,
+          isPrivate: false,
           ageBand: "UNKNOWN",
           ageAssuranceStatus: "UNVERIFIED",
         },

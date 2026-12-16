@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -6,6 +7,19 @@ import Grade8Diagnostic from "./Grade8Diagnostic";
 import Grade8LessonViewer from "./Grade8LessonViewer";
 import Grade8GuidedPractice from "./Grade8GuidedPractice";
 import Grade8Assessment from "./Grade8Assessment";
+import {
+  LINEAR_EQUATIONS_SKILL_DEFINITIONS,
+  grade8LinearEquationsAssessmentV2,
+  type LinearEquationSkillKey,
+} from "@/lib/learning/grade-8/mathematics/linear-equations-assessment-bank";
+
+import {
+  getLinearEquationsQuestionSet,
+} from "@/lib/learning/grade-8/mathematics/linear-equations-assessment-registry";
+
+import type {
+  AssessmentSubmission,
+} from "./Grade8Assessment";
 
 type LearningStage = "diagnostic" | "lesson" | "practice" | "assessment";
 
@@ -16,6 +30,8 @@ type DiagnosticResult = {
   strengths: string[];
   areasToImprove: string[];
 };
+
+
 
 const stages: {
   id: LearningStage;
@@ -58,14 +74,82 @@ export default function Grade8LinearEquationsExperience() {
 
   const [assessmentCompleted, setAssessmentCompleted] = useState(false);
 
+  type AssessmentChoice = "baseline" | "targeted-practice" | "legacy";
+
+  const [assessmentChoice, setAssessmentChoice] =
+    useState<AssessmentChoice>("baseline");
+
+  const [selectedSkill, setSelectedSkill] =
+    useState<LinearEquationSkillKey>("one-step-equations");
+
+const targetedQuestionIds = grade8LinearEquationsAssessmentV2.questions
+  .filter((question) => question.skillKey === selectedSkill)
+  .slice(0, 5)
+  .map((question) => question.id);
+
+const assessmentConfig =
+  assessmentChoice === "legacy"
+    ? getLinearEquationsQuestionSet({ version: 1 })
+    : assessmentChoice === "baseline"
+      ? getLinearEquationsQuestionSet({
+          version: 2,
+          mode: "baseline",
+        })
+      : getLinearEquationsQuestionSet({
+          version: 2,
+          mode: "targeted-practice",
+          questionIds: targetedQuestionIds,
+        });
+
   function handleDiagnosticComplete(result: DiagnosticResult) {
     setDiagnosticResult(result);
     setActiveStage("lesson");
   }
 
-  function handleAssessmentComplete() {
-    setAssessmentCompleted(true);
+  /**
+   * Saves the completed assessment to the learner's account.
+   *
+   * The API identifies the learner from the authenticated session.
+   * The client sends selected answers, not a trusted score or user ID.
+   *
+   * The assessment is marked complete in the interface only after
+   * the server confirms that the activity has been saved.
+   */
+async function handleAssessmentComplete(
+  result: AssessmentSubmission,
+) {
+  const response = await fetch("/api/learning/assessment", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      assessmentKey: "grade-8-linear-equations",
+      version: result.version,
+      mode: result.mode,
+      questionIds: result.questionIds,
+      answers: result.answers,
+    }),
+  });
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new Error(
+      typeof data?.error === "string"
+        ? data.error
+        : "Unable to save your assessment. Please try again.",
+    );
   }
+
+  if (!data?.success) {
+    throw new Error(
+      "The assessment could not be confirmed as saved. Please try again.",
+    );
+  }
+
+  setAssessmentCompleted(true);
+}
 
   return (
     <div className="mt-8 space-y-7">
@@ -75,6 +159,7 @@ export default function Grade8LinearEquationsExperience() {
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#47834B]">
               Your learning journey
             </p>
+
             <h2 className="mt-1 text-xl font-bold text-[#263D2D]">
               Learn at your own pace
             </h2>
@@ -88,6 +173,7 @@ export default function Grade8LinearEquationsExperience() {
         <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {stages.map((stage) => {
             const isActive = activeStage === stage.id;
+
             const isCompleted =
               (stage.id === "diagnostic" && diagnosticResult !== null) ||
               (stage.id === "assessment" && assessmentCompleted);
@@ -150,6 +236,7 @@ export default function Grade8LinearEquationsExperience() {
               <p className="text-xs font-bold uppercase tracking-wide text-[#47834B]">
                 Your diagnostic results
               </p>
+
               <h3 className="mt-1 text-lg font-bold text-[#263D2D]">
                 {diagnosticResult.percentage >= 80
                   ? "You have a strong starting foundation!"
@@ -161,6 +248,7 @@ export default function Grade8LinearEquationsExperience() {
               <p className="text-2xl font-bold text-[#47834B]">
                 {diagnosticResult.percentage}%
               </p>
+
               <p className="text-xs text-[#718078]">
                 {diagnosticResult.score}/{diagnosticResult.total} correct
               </p>
@@ -238,9 +326,147 @@ export default function Grade8LinearEquationsExperience() {
           <Grade8GuidedPractice />
         </div>
 
-        <div className={activeStage === "assessment" ? "block" : "hidden"}>
-          <Grade8Assessment onComplete={handleAssessmentComplete} />
+       <div className={activeStage === "assessment" ? "block" : "hidden"}>
+  <section className="mb-6 rounded-3xl border border-[#E4EBE2] bg-white p-5 shadow-sm sm:p-7">
+    <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#47834B]">
+      Choose your assessment
+    </p>
+
+    <h2 className="mt-2 text-xl font-bold text-[#263D2D]">
+      How would you like to practise?
+    </h2>
+
+    <p className="mt-2 text-sm leading-6 text-[#718078]">
+      Start with a balanced assessment or focus on a particular
+      mathematical skill. Your saved results contribute to your learning
+      progress.
+    </p>
+
+    <div className="mt-5 grid gap-3 md:grid-cols-3">
+      <button
+        type="button"
+        onClick={() => {
+          setAssessmentChoice("baseline");
+          setAssessmentCompleted(false);
+        }}
+        aria-pressed={assessmentChoice === "baseline"}
+        className={`rounded-2xl border p-4 text-left transition ${
+          assessmentChoice === "baseline"
+            ? "border-[#47834B] bg-[#F0F7EE] ring-1 ring-[#47834B]"
+            : "border-[#E4EBE2] hover:bg-[#F8FBF7]"
+        }`}
+      >
+        <span className="text-sm font-bold text-[#263D2D]">
+          Baseline assessment
+        </span>
+        <p className="mt-2 text-xs leading-5 text-[#718078]">
+          12 questions covering all six skills. Recommended starting point.
+        </p>
+        <span className="mt-3 inline-block text-xs font-bold text-[#47834B]">
+          Version 2 · 12 questions
+        </span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => {
+          setAssessmentChoice("targeted-practice");
+          setAssessmentCompleted(false);
+        }}
+        aria-pressed={assessmentChoice === "targeted-practice"}
+        className={`rounded-2xl border p-4 text-left transition ${
+          assessmentChoice === "targeted-practice"
+            ? "border-[#47834B] bg-[#F0F7EE] ring-1 ring-[#47834B]"
+            : "border-[#E4EBE2] hover:bg-[#F8FBF7]"
+        }`}
+      >
+        <span className="text-sm font-bold text-[#263D2D]">
+          Targeted practice
+        </span>
+        <p className="mt-2 text-xs leading-5 text-[#718078]">
+          Five questions focused on one selected skill.
+        </p>
+        <span className="mt-3 inline-block text-xs font-bold text-[#47834B]">
+          Version 2 · 5 questions
+        </span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => {
+          setAssessmentChoice("legacy");
+          setAssessmentCompleted(false);
+        }}
+        aria-pressed={assessmentChoice === "legacy"}
+        className={`rounded-2xl border p-4 text-left transition ${
+          assessmentChoice === "legacy"
+            ? "border-[#47834B] bg-[#F0F7EE] ring-1 ring-[#47834B]"
+            : "border-[#E4EBE2] hover:bg-[#F8FBF7]"
+        }`}
+      >
+        <span className="text-sm font-bold text-[#263D2D]">
+          Original assessment
+        </span>
+        <p className="mt-2 text-xs leading-5 text-[#718078]">
+          Continue using the original ten-question assessment.
+        </p>
+        <span className="mt-3 inline-block text-xs font-bold text-[#718078]">
+          Version 1 · 10 questions
+        </span>
+      </button>
+    </div>
+
+    {assessmentChoice === "targeted-practice" && (
+      <div className="mt-5 rounded-2xl bg-[#F8FBF7] p-4">
+        <label
+          htmlFor="linear-equations-skill"
+          className="block text-sm font-bold text-[#263D2D]"
+        >
+          Choose the skill you want to practise
+        </label>
+
+        <select
+          id="linear-equations-skill"
+          value={selectedSkill}
+          onChange={(event) => {
+            setSelectedSkill(
+              event.target.value as LinearEquationSkillKey,
+            );
+            setAssessmentCompleted(false);
+          }}
+          className="mt-2 w-full rounded-xl border border-[#DDE6DA] bg-white px-4 py-3 text-sm text-[#263D2D] outline-none focus:border-[#47834B] focus:ring-2 focus:ring-[#47834B]/20"
+        >
+          {LINEAR_EQUATIONS_SKILL_DEFINITIONS.map((skill) => (
+            <option key={skill.key} value={skill.key}>
+              {skill.label} ({skill.questionCount} questions available)
+            </option>
+          ))}
+        </select>
+
+        <p className="mt-2 text-xs leading-5 text-[#718078]">
+          You will receive five approved questions from this skill.
+        </p>
+      </div>
+    )}
+      </section>
+
+      {assessmentConfig.success ? (
+        <Grade8Assessment
+          key={`${assessmentChoice}-${selectedSkill}`}
+          questions={assessmentConfig.questions}
+          version={assessmentConfig.assessment.version}
+          mode={assessmentConfig.mode}
+          onComplete={handleAssessmentComplete}
+        />
+      ) : (
+        <div
+          role="alert"
+          className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700"
+        >
+          {assessmentConfig.error}
         </div>
+      )}
+    </div>
       </section>
 
       <nav
@@ -251,7 +477,7 @@ export default function Grade8LinearEquationsExperience() {
           type="button"
           onClick={() => {
             const currentIndex = stages.findIndex(
-              (stage) => stage.id === activeStage
+              (stage) => stage.id === activeStage,
             );
 
             if (currentIndex > 0) {
@@ -268,7 +494,7 @@ export default function Grade8LinearEquationsExperience() {
           type="button"
           onClick={() => {
             const currentIndex = stages.findIndex(
-              (stage) => stage.id === activeStage
+              (stage) => stage.id === activeStage,
             );
 
             if (currentIndex < stages.length - 1) {

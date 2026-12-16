@@ -32,7 +32,11 @@ describe.skipIf(!integrationEnabled)(
 
     afterAll(async () => {
       if (testKeys.length > 0) {
-        await redis.del(...testKeys);
+        const rateLimitKeys = testKeys.map(
+          (key) => `justdy:auth:ratelimit:${key}`,
+        );
+
+        await redis.del(...testKeys, ...rateLimitKeys);
       }
     });
 

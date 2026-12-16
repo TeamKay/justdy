@@ -1,5 +1,9 @@
 import Stripe from "stripe";
 import prisma from "@/lib/prisma";
+import {
+  CAPABILITIES,
+  hasCapability,
+} from "@/lib/auth/capabilities";
 
 /**
  * Finalizes a paid universal tutoring Checkout Session.
@@ -143,54 +147,11 @@ export async function processUniversalTutoringBooking(
   }
 
   // ============================================================
-  // AMOUNT + CURRENCY VERIFICATION
-  //
-  // Service bookings use the fixed Service price.
-  //
-  // Find Tutor bookings use the tutor hourly rate multiplied by
-  // the exact learner-selected session duration.
-  // ============================================================
-
-  const bookingDurationMinutes = Math.floor(
-    (booking.endTime.getTime() - booking.startTime.getTime()) / 60000,
-  );
-
-  if (bookingDurationMinutes <= 0) {
-    throw new Error("Tutoring booking has an invalid duration.");
-  }
-
-  const expectedAmount = booking.service?.price
-    ? booking.service.price
-    : Math.round(
-        ((booking.educator.teachingProfile?.hourlyRate ?? 0) *
-          bookingDurationMinutes) /
-          60,
-      );
-
-  if (expectedAmount <= 0) {
-    throw new Error("Tutoring booking has no valid price.");
-  }
-
-  if (session.amount_total !== expectedAmount) {
-    throw new Error(
-      `Tutoring payment amount mismatch for booking ${booking.id}.`,
-    );
-  }
-
-  const expectedCurrency = (
-    booking.service?.currency ??
-    booking.educator.teachingProfile?.currency ??
-    "USD"
-  ).toLowerCase();
-
-  if (session.currency?.toLowerCase() !== expectedCurrency) {
-    throw new Error(
-      `Tutoring payment currency mismatch for booking ${booking.id}.`,
-    );
-  }
-
-  // ============================================================
   // IDEMPOTENT PAYMENT HANDLING
+  //
+  // Check terminal booking states before requiring payment snapshots.
+  // This preserves safe retries for bookings finalized before snapshots
+  // were introduced.
   // ============================================================
 
   if (booking.status === "Scheduled") {
@@ -214,16 +175,57 @@ export async function processUniversalTutoringBooking(
   }
 
   // ============================================================
+  // PAYMENT SNAPSHOT VERIFICATION
+  //
+  // The booking snapshot is authoritative. Do not recalculate against
+  // the tutor's current rate or the service's current price because
+  // either may have changed since checkout was created.
+  // ============================================================
+
+  if (
+    booking.paymentAmount == null ||
+    !Number.isInteger(booking.paymentAmount) ||
+    booking.paymentAmount <= 0
+  ) {
+    throw new Error(
+      `Tutoring booking ${booking.id} has no valid payment amount snapshot.`,
+    );
+  }
+
+  if (!booking.paymentCurrency?.trim()) {
+    throw new Error(
+      `Tutoring booking ${booking.id} has no payment currency snapshot.`,
+    );
+  }
+
+  const expectedCurrency = booking.paymentCurrency.toLowerCase();
+
+  if (session.amount_total !== booking.paymentAmount) {
+    throw new Error(
+      `Tutoring payment amount mismatch for booking ${booking.id}.`,
+    );
+  }
+
+  if (session.currency?.toLowerCase() !== expectedCurrency) {
+    throw new Error(
+      `Tutoring payment currency mismatch for booking ${booking.id}.`,
+    );
+  }
+
+  // ============================================================
   // VERIFY EDUCATOR
   // ============================================================
 
-  if (booking.educator.status !== "Active") {
-    throw new Error("Educator is no longer active.");
-  }
+const tutorCanTeach = await hasCapability(
+  booking.educator.id,
+  CAPABILITIES.TUTOR,
+);
 
-  if (booking.educator.teachingProfile?.verificationStatus !== "Verified") {
-    throw new Error("Educator is no longer verified.");
-  }
+if (!tutorCanTeach) {
+  throw new Error(
+    "Educator is no longer authorized to provide tutoring.",
+  );
+}
 
   // ============================================================
   // COMPLETE PAYMENT + BOOKING ATOMICALLY
@@ -248,6 +250,8 @@ export async function processUniversalTutoringBooking(
           endTime: true,
           subject: true,
           description: true,
+          paymentAmount: true,
+          paymentCurrency: true,
         },
       });
 
@@ -270,6 +274,66 @@ export async function processUniversalTutoringBooking(
        */
       if (currentBooking.status === "Scheduled") {
         return;
+      }
+
+      // Recheck tutor eligibility inside the transaction.
+        // This prevents a role, account status, or verification change
+        // between the initial check and booking finalization.
+        const currentEducator = await tx.user.findUnique({
+          where: {
+            id: currentBooking.educatorId,
+          },
+          select: {
+            role: true,
+            status: true,
+            teachingProfile: {
+              select: {
+                verificationStatus: true,
+              },
+            },
+          },
+        });
+
+        const educatorCanStillTutor =
+          currentEducator?.status === "Active" &&
+          (currentEducator.role === "TUTOR" ||
+            currentEducator.role === "ADMIN") &&
+          currentEducator.teachingProfile?.verificationStatus === "Verified";
+
+        if (!educatorCanStillTutor) {
+          throw new Error(
+            "Educator is no longer authorized to provide tutoring.",
+          );
+        }
+
+      // Recheck the payment snapshot inside the transaction so the
+      // amount and currency validated here are the values currently
+      // persisted on the booking being finalized.
+      if (
+        currentBooking.paymentAmount == null ||
+        !Number.isInteger(currentBooking.paymentAmount) ||
+        currentBooking.paymentAmount <= 0
+      ) {
+        throw new Error("Booking has no valid payment amount snapshot.");
+      }
+
+      if (!currentBooking.paymentCurrency?.trim()) {
+        throw new Error("Booking has no payment currency snapshot.");
+      }
+
+      if (session.amount_total !== currentBooking.paymentAmount) {
+        throw new Error(
+          "Stripe amount does not match the booking payment snapshot.",
+        );
+      }
+
+      if (
+        session.currency?.toLowerCase() !==
+        currentBooking.paymentCurrency.toLowerCase()
+      ) {
+        throw new Error(
+          "Stripe currency does not match the booking payment snapshot.",
+        );
       }
 
       // ----------------------------------------------------------
@@ -388,10 +452,9 @@ export async function processUniversalTutoringBooking(
       // RECORD THE PAYMENT
       // ----------------------------------------------------------
       //
-      // Transaction.stripeSessionId is not unique in the current
-      // schema, so we intentionally use findFirst() for idempotency.
-      // The surrounding serializable transaction prevents the normal
-      // concurrent finalization path from creating duplicate records.
+      // Transaction.stripeSessionId has a database unique constraint.
+      // Look up the existing transaction before creating one so webhook
+      // retries can reuse the same payment record.
       // ----------------------------------------------------------
 
       const existingTransaction = await tx.transaction.findFirst({

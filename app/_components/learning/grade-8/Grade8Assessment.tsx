@@ -1,21 +1,34 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { grade8LinearEquationsLesson } from "@/lib/learning/grade-8/mathematics/linear-equations";
+import type { RegisteredAssessmentQuestion } from "@/lib/learning/grade-8/mathematics/linear-equations-assessment-registry";
+
+export type AssessmentSubmission = {
+  score: number;
+  total: number;
+  percentage: number;
+  answers: Record<string, number>;
+  version: 1 | 2;
+  mode: "legacy" | "baseline" | "targeted-practice";
+  questionIds: string[];
+};
 
 type Grade8AssessmentProps = {
-  onComplete?: (result: {
-    score: number;
-    total: number;
-    percentage: number;
-  }) => void;
+  questions: RegisteredAssessmentQuestion[];
+  version: 1 | 2;
+  mode: "legacy" | "baseline" | "targeted-practice";
+  onComplete?: (result: AssessmentSubmission) => Promise<void> | void;
 };
 
 export default function Grade8Assessment({
+  questions,
+  version,
+  mode,
   onComplete,
 }: Grade8AssessmentProps) {
-  const questions = grade8LinearEquationsLesson.assessmentQuestions;
 
+  const [isSaving, setIsSaving] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [submitted, setSubmitted] = useState(false);
@@ -30,14 +43,14 @@ export default function Grade8Assessment({
           (answers[question.id] === question.correctAnswer
             ? question.points
             : 0),
-        0
+        0,
       ),
-    [answers, questions]
+    [answers, questions],
   );
 
   const totalPoints = useMemo(
     () => questions.reduce((total, question) => total + question.points, 0),
-    [questions]
+    [questions],
   );
 
   const percentage =
@@ -47,8 +60,9 @@ export default function Grade8Assessment({
   const unansweredCount = questions.length - answeredCount;
 
   function selectAnswer(answerIndex: number) {
-    if (submitted) return;
+    if (submitted || isSaving) return;
 
+    setSubmitError(null);
     setAnswers((previous) => ({
       ...previous,
       [currentQuestion.id]: answerIndex,
@@ -56,25 +70,54 @@ export default function Grade8Assessment({
   }
 
   function goToQuestion(index: number) {
+    if (isSaving) return;
     setCurrentIndex(Math.max(0, Math.min(index, questions.length - 1)));
   }
 
-  function submitAssessment() {
-    if (answeredCount !== questions.length || submitted) return;
+  async function submitAssessment() {
+    if (
+      answeredCount !== questions.length ||
+      submitted ||
+      isSaving
+    ) {
+      return;
+    }
 
-    setSubmitted(true);
+    setIsSaving(true);
+    setSubmitError(null);
 
-    onComplete?.({
-      score,
-      total: totalPoints,
-      percentage,
-    });
+    try {
+     await onComplete?.({
+        score,
+        total: totalPoints,
+        percentage,
+        answers: { ...answers },
+        version,
+        mode,
+        questionIds: questions.map((question) => question.id),
+      });
+
+      setSubmitted(true);
+    } catch (error) {
+      console.error("Assessment submission failed:", error);
+
+      setSubmitError(
+        error instanceof Error
+          ? error.message
+          : "Unable to save your assessment. Please try again.",
+      );
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   function restartAssessment() {
+    if (isSaving) return;
+
     setAnswers({});
     setCurrentIndex(0);
     setSubmitted(false);
+    setSubmitError(null);
   }
 
   const performanceMessage =
@@ -131,20 +174,24 @@ export default function Grade8Assessment({
 
             <div className="rounded-2xl bg-green-50 p-4 text-center">
               <p className="text-2xl font-bold text-green-700">
-                {questions.filter(
-                  (question) =>
-                    answers[question.id] === question.correctAnswer
-                ).length}
+                {
+                  questions.filter(
+                    (question) =>
+                      answers[question.id] === question.correctAnswer,
+                  ).length
+                }
               </p>
               <p className="mt-1 text-sm text-green-700">Correct</p>
             </div>
 
             <div className="rounded-2xl bg-red-50 p-4 text-center">
               <p className="text-2xl font-bold text-red-700">
-                {questions.filter(
-                  (question) =>
-                    answers[question.id] !== question.correctAnswer
-                ).length}
+                {
+                  questions.filter(
+                    (question) =>
+                      answers[question.id] !== question.correctAnswer,
+                  ).length
+                }
               </p>
               <p className="mt-1 text-sm text-red-700">Incorrect</p>
             </div>
@@ -312,11 +359,12 @@ export default function Grade8Assessment({
               key={question.id}
               type="button"
               onClick={() => goToQuestion(index)}
+              disabled={isSaving}
               aria-label={`Go to question ${index + 1}${
                 isAnswered ? ", answered" : ", unanswered"
               }`}
               aria-current={isCurrent ? "step" : undefined}
-              className={`flex h-9 w-9 items-center justify-center rounded-lg border text-sm font-semibold transition ${
+              className={`flex h-9 w-9 items-center justify-center rounded-lg border text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
                 isCurrent
                   ? "border-blue-700 bg-blue-700 text-white"
                   : isAnswered
@@ -348,8 +396,9 @@ export default function Grade8Assessment({
                 key={index}
                 type="button"
                 onClick={() => selectAnswer(index)}
+                disabled={isSaving}
                 aria-pressed={isSelected}
-                className={`flex w-full items-center gap-3 rounded-xl border p-4 text-left transition ${
+                className={`flex w-full items-center gap-3 rounded-xl border p-4 text-left transition disabled:cursor-not-allowed disabled:opacity-60 ${
                   isSelected
                     ? "border-blue-600 bg-blue-50 text-blue-900 ring-1 ring-blue-600"
                     : "border-gray-200 bg-white text-gray-700 hover:border-blue-300 hover:bg-blue-50/50"
@@ -381,16 +430,27 @@ export default function Grade8Assessment({
             {unansweredCount === 0
               ? "You have answered every question."
               : `${unansweredCount} ${
-                  unansweredCount === 1 ? "question remains" : "questions remain"
+                  unansweredCount === 1
+                    ? "question remains"
+                    : "questions remain"
                 } unanswered.`}
           </p>
+
+          {submitError && (
+            <div
+              role="alert"
+              className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+            >
+              {submitError}
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap gap-3">
           <button
             type="button"
             onClick={() => goToQuestion(currentIndex - 1)}
-            disabled={currentIndex === 0}
+            disabled={currentIndex === 0 || isSaving}
             className="rounded-xl border border-gray-300 px-5 py-3 font-semibold text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
           >
             Previous
@@ -400,7 +460,8 @@ export default function Grade8Assessment({
             <button
               type="button"
               onClick={() => goToQuestion(currentIndex + 1)}
-              className="rounded-xl bg-blue-700 px-5 py-3 font-semibold text-white transition hover:bg-blue-800"
+              disabled={isSaving}
+              className="rounded-xl bg-blue-700 px-5 py-3 font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Next question
             </button>
@@ -408,10 +469,10 @@ export default function Grade8Assessment({
             <button
               type="button"
               onClick={submitAssessment}
-              disabled={unansweredCount > 0}
+              disabled={unansweredCount > 0 || isSaving}
               className="rounded-xl bg-green-700 px-5 py-3 font-semibold text-white transition hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              Submit assessment
+              {isSaving ? "Saving assessment..." : "Submit assessment"}
             </button>
           )}
         </div>
@@ -422,10 +483,10 @@ export default function Grade8Assessment({
           <button
             type="button"
             onClick={submitAssessment}
-            disabled={unansweredCount > 0}
+            disabled={unansweredCount > 0 || isSaving}
             className="text-sm font-semibold text-blue-700 hover:text-blue-900 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Submit assessment
+            {isSaving ? "Saving assessment..." : "Submit assessment"}
           </button>
         </div>
       )}

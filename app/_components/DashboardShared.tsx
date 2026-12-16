@@ -1,3 +1,4 @@
+
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -17,6 +18,20 @@ export type Service = {
   durationMinutes: number | null;
   price: number | null;
   currency: string;
+};
+
+export type UserAchievementRecord = {
+  id: string;
+  achievementKey: string;
+  earnedAt: Date;
+  metadata: unknown;
+};
+
+export type DailyChallengeAttemptRecord = {
+  id: string;
+  submittedAt: Date;
+  isCorrect: boolean;
+  score: number | null;
 };
 
 export type UpcomingLearnerLesson = {
@@ -63,15 +78,17 @@ export type LearningActivity = {
   status: string;
   score: number | null;
   maxScore: number | null;
+   answers: unknown;
   createdAt: Date;
   completedAt: Date | null;
-  
+  metadata: unknown;
 };
 
 export type CompletedSession = {
   id: string;
   scheduledStart: Date;
   scheduledEnd: Date;
+  endedAt: Date | null;
   topic: string | null;
   topicsCovered: unknown;
   strengths: string | null;
@@ -117,8 +134,10 @@ export type DashboardAccount = {
   imageUrl: string | null;
   isLearner: boolean;
   isTeacherAdmin: boolean;
+  hasLearningProfile: boolean;
   teachingVerification: string | null;
   teachingHeadline: string | null;
+  weeklyLearningTarget?: number;
 };
 
 export type DashboardViewProps = {
@@ -132,6 +151,11 @@ export type DashboardViewProps = {
   adminStats: AdminStats;
   clientGrowth: ClientGrowthPoint[];
   recentClients: Person[];
+
+  // Optional learning progress data.
+  // Existing dashboard components do not have to consume these fields.
+  dailyChallengeAttempts?: DailyChallengeAttemptRecord[];
+  userAchievements?: UserAchievementRecord[];
 };
 
 export function formatDate(date: Date) {
@@ -209,9 +233,14 @@ export function canJoinLesson(lesson: {
   const start = new Date(lesson.startTime).getTime();
   const end = new Date(lesson.endTime).getTime();
 
-  const joinWindowStart = start - JOIN_WINDOW_MINUTES * 60 * 1000;
+  const joinWindowStart =
+    start - JOIN_WINDOW_MINUTES * 60 * 1000;
 
-  return lesson.status === "Scheduled" && now >= joinWindowStart && now < end;
+  return (
+    lesson.status === "Scheduled" &&
+    now >= joinWindowStart &&
+    now < end
+  );
 }
 
 export function SectionHeader({
@@ -228,7 +257,9 @@ export function SectionHeader({
   return (
     <div className="mb-0 flex items-end justify-between gap-4 bg-card">
       <div>
-        <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+        <h2 className="text-xl font-semibold tracking-tight">
+          {title}
+        </h2>
       </div>
 
       {href && linkText ? (
@@ -262,10 +293,13 @@ export function EmptyState({
       <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-muted">
         <Icon className="h-5 w-5 text-muted-foreground" />
       </div>
+
       <h3 className="mt-4 font-semibold">{title}</h3>
+
       <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
         {description}
       </p>
+
       {href && action ? (
         <Link
           href={href}

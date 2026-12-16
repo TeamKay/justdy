@@ -25,6 +25,13 @@ export default async function SettingsPage() {
       name: true,
       email: true,
       imageUrl: true,
+      socialProfile: {
+        select: {
+          username: true,
+          isPrivate: true,
+          status: true,
+        },
+      },
     },
   });
 
@@ -39,6 +46,13 @@ export default async function SettingsPage() {
         email: user.email,
         image: user.imageUrl ?? "",
       }}
+      socialProfile={
+        user.socialProfile?.status === "ACTIVE"
+          ? {
+              username: user.socialProfile.username,
+            }
+          : null
+      }
     />
   );
 }

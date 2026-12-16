@@ -1,16 +1,25 @@
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
-
+import { requireSocialParticipation } from "@/lib/social/require-social-participation";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { verifyR2Upload } from "@/lib/storage/r2";
 
 export const runtime = "nodejs";
 
-type UploadPurpose = "SOCIAL_POST" | "PROFILE_IMAGE";
+type UploadPurpose =
+  | "SOCIAL_POST"
+  | "SOCIAL_ANSWER"
+  | "PROFILE_IMAGE"
+  | "SOCIAL_STORY";
 
 function isUploadPurpose(value: unknown): value is UploadPurpose {
-  return value === "SOCIAL_POST" || value === "PROFILE_IMAGE";
+  return (
+    value === "SOCIAL_POST" ||
+    value === "SOCIAL_ANSWER" ||
+    value === "PROFILE_IMAGE" ||
+    value === "SOCIAL_STORY"
+  );
 }
 
 export async function POST(request: Request) {
@@ -76,6 +85,46 @@ export async function POST(request: Request) {
     ) {
       return NextResponse.json(
         { error: "Profile photos must be image files." },
+        { status: 400 },
+      );
+    }
+
+    if (
+      input.purpose === "SOCIAL_POST" ||
+      input.purpose === "SOCIAL_ANSWER" ||
+      input.purpose === "SOCIAL_STORY"
+    ) {
+      const eligibility = await requireSocialParticipation(session.user.id);
+
+      if (!eligibility.allowed) {
+        return NextResponse.json(
+          { error: eligibility.error },
+          { status: 403 },
+        );
+      }
+    }
+
+    if (
+      input.purpose === "SOCIAL_STORY" &&
+      !verified.mimeType.startsWith("image/") &&
+      !verified.mimeType.startsWith("video/")
+    ) {
+      return NextResponse.json(
+        { error: "Stories must contain an image or video." },
+        { status: 400 },
+      );
+    }
+
+    if (
+      input.purpose === "SOCIAL_ANSWER" &&
+      !["image/jpeg", "image/png", "image/webp", "image/avif"].includes(
+        verified.mimeType,
+      )
+    ) {
+      return NextResponse.json(
+        {
+          error: "Answer attachments must be JPEG, PNG, WebP, or AVIF images.",
+        },
         { status: 400 },
       );
     }

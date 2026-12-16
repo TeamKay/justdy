@@ -3,7 +3,10 @@
 
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
-
+import {
+  evaluateSocialParticipationEligibility,
+  getSocialParticipationError,
+} from "@/lib/social/authorization-policy";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 
@@ -41,6 +44,7 @@ export async function joinSocialChallenge(challengeId: unknown) {
           id: true,
           role: true,
           status: true,
+          emailVerified: true,
           socialProfile: {
             select: {
               id: true,
@@ -50,24 +54,25 @@ export async function joinSocialChallenge(challengeId: unknown) {
         },
       });
 
-      if (!learner || learner.status !== "Active") {
-        throw new Error("Your account is not active.");
-      }
+      const eligibility =
+      evaluateSocialParticipationEligibility(learner);
 
-      if (learner.role !== "LEARNER") {
-        throw new Error(
-          "Only learner accounts can join mathematics challenges.",
-        );
-      }
+    const authorizationError =
+      getSocialParticipationError(eligibility);
 
-      if (
-        !learner.socialProfile ||
-        learner.socialProfile.status !== "ACTIVE"
-      ) {
-        throw new Error(
-          "You need an active social profile to join this challenge.",
-        );
-      }
+    if (authorizationError) {
+      throw new Error(authorizationError);
+    }
+
+    if (!learner) {
+      throw new Error("Your account could not be found.");
+    }
+
+    if (learner.role !== "LEARNER") {
+      throw new Error(
+        "Only learner accounts can join mathematics challenges.",
+      );
+    }
 
       // 2. Retrieve and validate the challenge.
       const challenge = await tx.socialChallenge.findUnique({
@@ -182,7 +187,6 @@ export async function joinSocialChallenge(challengeId: unknown) {
 
     // 7. Refresh the pages displaying the challenge.
     revalidatePath("/");
-    revalidatePath("/home");
 
     return {
       success: true as const,
@@ -260,6 +264,7 @@ export async function submitSocialChallengeAnswer(
           id: true,
           role: true,
           status: true,
+           emailVerified: true,
           socialProfile: {
             select: {
               status: true,
@@ -268,22 +273,25 @@ export async function submitSocialChallengeAnswer(
         },
       });
 
-      if (!learner || learner.status !== "Active") {
-        throw new Error("Your account is not active.");
-      }
+      const eligibility =
+      evaluateSocialParticipationEligibility(learner);
 
-      if (learner.role !== "LEARNER") {
-        throw new Error(
-          "Only learner accounts can submit challenge answers.",
-        );
-      }
+    const authorizationError =
+      getSocialParticipationError(eligibility);
 
-      if (learner.socialProfile?.status !== "ACTIVE") {
-        throw new Error(
-          "You need an active social profile to submit an answer.",
-        );
-      }
+    if (authorizationError) {
+      throw new Error(authorizationError);
+    }
 
+    if (!learner) {
+      throw new Error("Your account could not be found.");
+    }
+
+    if (learner.role !== "LEARNER") {
+      throw new Error(
+        "Only learner accounts can submit challenge answers.",
+      );
+    }
       // 2. Retrieve and validate the challenge.
       const challenge = await tx.socialChallenge.findUnique({
         where: {
@@ -403,7 +411,6 @@ export async function submitSocialChallengeAnswer(
     });
 
     revalidatePath("/");
-    revalidatePath("/home");
 
     return {
       success: true as const,
@@ -586,7 +593,6 @@ export async function gradeSocialChallengeSubmission(
 
     revalidatePath("/admin/challenge-submissions");
     revalidatePath("/");
-    revalidatePath("/home");
 
     return {
       success: true as const,
