@@ -138,6 +138,26 @@ function getPurchaseDataFromResetUrl(resetUrl: string): {
 // BETTER AUTH
 // ============================================================
 
+// Use the exact deployment hostname for Vercel Preview authentication.
+// VERCEL_URL is supplied by Vercel without the https:// prefix.
+const vercelPreviewOrigin =
+  process.env.VERCEL_ENV === "preview" && process.env.VERCEL_URL
+    ? new URL(`https://${process.env.VERCEL_URL}`).origin
+    : null;
+
+const authBaseURL =
+  vercelPreviewOrigin ||
+  process.env.BETTER_AUTH_URL ||
+  process.env.NEXT_PUBLIC_APP_URL ||
+  "http://localhost:3000";
+
+const authTrustedOrigins = [
+  "https://www.justdy.com",
+  "https://justdy.com",
+  "http://localhost:3000",
+  ...(vercelPreviewOrigin ? [vercelPreviewOrigin] : []),
+];
+
 export const auth = betterAuth({
   appName: "Justdy",
 
@@ -154,10 +174,7 @@ export const auth = betterAuth({
    * The redirect was causing browser CORS/preflight failures.
    */
 
-  baseURL:
-    process.env.BETTER_AUTH_URL ||
-    process.env.NEXT_PUBLIC_APP_URL ||
-    "http://localhost:3000",
+  baseURL: authBaseURL,
 
   // ==========================================================
   // TRUSTED ORIGINS
@@ -171,11 +188,7 @@ export const auth = betterAuth({
    * and redirects to www.justdy.com.
    */
 
-  trustedOrigins: [
-    "https://www.justdy.com",
-    "https://justdy.com",
-    "http://localhost:3000",
-  ],
+  trustedOrigins: authTrustedOrigins,
 
   // ==========================================================
   // DISTRIBUTED AUTHENTICATION RATE LIMITING
