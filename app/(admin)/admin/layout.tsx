@@ -1,9 +1,20 @@
+
 import type { ReactNode } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+
 import prisma from "@/lib/prisma";
 import { auth } from "@/lib/auth";
-import { SidebarInset, SidebarProvider } from "@/app/_components/ui/sidebar";
+import {
+  CAPABILITIES,
+  hasCapability,
+} from "@/lib/auth/capabilities";
+
+import {
+  SidebarInset,
+  SidebarProvider,
+} from "@/app/_components/ui/sidebar";
+
 import { AppSidebar } from "@/app/_components/sidebar/dashboard-sidebar";
 import { SidebarReopenTrigger } from "@/app/_components/sidebar/SidebarReopenTrigger";
 
@@ -29,7 +40,6 @@ export default async function AdminLayout({ children }: LayoutProps) {
     select: {
       id: true,
       role: true,
-      status: true,
       emailVerified: true,
     },
   });
@@ -41,13 +51,6 @@ export default async function AdminLayout({ children }: LayoutProps) {
   const normalizedRole = String(currentUser.role ?? "")
     .trim()
     .toUpperCase();
-
-  console.log("[ADMIN LAYOUT]", {
-    userId: currentUser.id,
-    roleFromDatabase: currentUser.role,
-    normalizedRole,
-    emailVerified: currentUser.emailVerified,
-  });
 
   if (normalizedRole !== "ADMIN") {
     return (
@@ -74,7 +77,24 @@ export default async function AdminLayout({ children }: LayoutProps) {
     redirect("/verify-email-notice");
   }
 
-    return (
+  // Resolve active-account and teaching capabilities on the server.
+  const [isLearner, isTeacher] = await Promise.all([
+    hasCapability(currentUser.id, CAPABILITIES.LEARN),
+    hasCapability(currentUser.id, CAPABILITIES.TEACH),
+  ]);
+
+  // An inactive administrator must not access the dashboard.
+  if (!isLearner) {
+    redirect("/auth?mode=signin");
+  }
+
+  const sidebarCapabilities = {
+    isLearner,
+    isTeacher,
+    isAdmin: true,
+  };
+
+  return (
     <SidebarProvider
       defaultOpen={true}
       className="
@@ -83,7 +103,7 @@ export default async function AdminLayout({ children }: LayoutProps) {
         bg-[#F7FAF6] text-[#20372A]
       "
     >
-      <AppSidebar />
+      <AppSidebar capabilities={sidebarCapabilities} />
 
       <SidebarInset
         className="

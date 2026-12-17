@@ -34,11 +34,7 @@ function makeRequest(query = "mathematics") {
   );
 }
 
-function makePost({
-  isPrivate = false,
-  acceptedFollower = false,
-  authorId = "author-123",
-} = {}) {
+function makePost() {
   return {
     id: "public-post-123",
     content: "A mathematics discussion",
@@ -46,17 +42,14 @@ function makePost({
     publishedAt: new Date("2026-12-01T10:00:00.000Z"),
     createdAt: new Date("2026-12-01T09:00:00.000Z"),
     author: {
-      id: authorId,
+      id: "author-123",
       name: "Original Author",
       imageUrl: "https://example.com/author.jpg",
       socialProfile: {
         username: "math_author",
         displayName: "Math Author",
-        isPrivate,
       },
-      socialFollowsReceived: acceptedFollower
-        ? [{ id: "follow-123" }]
-        : [],
+      socialFollowsReceived: [],
     },
     challenge: null,
   };
@@ -154,7 +147,7 @@ describe("Social search API privacy", () => {
     expect(query.take).toBe(20);
   });
 
-  it("returns the expected author data for a public-profile post", async () => {
+ it("returns author identity to a non-follower", async () => {
     prismaMock.socialPost.findMany.mockResolvedValue([makePost()]);
 
     const response = await GET(makeRequest());
@@ -184,53 +177,4 @@ describe("Social search API privacy", () => {
     );
   });
 
-  it("shows a private-flagged profile author to a non-follower", async () => {
-    prismaMock.socialPost.findMany.mockResolvedValue([
-      makePost({ isPrivate: true }),
-    ]);
-
-    const response = await GET(makeRequest());
-    const body = await response.json();
-
-   expect(body.posts[0].author).toEqual({
-      name: null,
-      imageUrl: null,
-      username: null,
-      displayName: null,
-    });
-  });
-
-  it("shows the real identity to an accepted follower of a private profile", async () => {
-    prismaMock.socialPost.findMany.mockResolvedValue([
-      makePost({
-        isPrivate: true,
-        acceptedFollower: true,
-      }),
-    ]);
-
-    const response = await GET(makeRequest());
-    const body = await response.json();
-
-    expect(body.posts[0].author).toEqual({
-      name: "Original Author",
-      imageUrl: "https://example.com/author.jpg",
-      username: "math_author",
-      displayName: "Math Author",
-    });
-  });
-
-  it("shows the real identity to the author of their own private-profile post", async () => {
-    prismaMock.socialPost.findMany.mockResolvedValue([
-      makePost({
-        isPrivate: true,
-        authorId: "viewer-123",
-      }),
-    ]);
-
-    const response = await GET(makeRequest());
-    const body = await response.json();
-
-    expect(body.posts[0].author.name).toBe("Original Author");
-    expect(body.posts[0].author.username).toBe("math_author");
-  });
 });

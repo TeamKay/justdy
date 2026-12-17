@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   Settings,
   LogOutIcon,
+  UserRound,
 } from "lucide-react";
 
 import { useSignOut } from "@/hooks/use-signout";
@@ -32,6 +33,7 @@ interface UserDropdownProps {
   role: string;
   dashboardHref: string;
   settingsHref: string;
+  profileHref?: string | null;
 }
 
 export function UserDropdown({
@@ -40,6 +42,7 @@ export function UserDropdown({
   name,
   dashboardHref,
   settingsHref,
+  profileHref,
 }: UserDropdownProps) {
   const handleSignOut = useSignOut();
 
@@ -79,6 +82,18 @@ export function UserDropdown({
         <DropdownMenuSeparator />
 
         <DropdownMenuGroup>
+          {profileHref && (
+            <DropdownMenuItem asChild>
+              <Link
+                href={profileHref}
+                className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5"
+              >
+                <UserRound className="h-4 w-4 text-[#147D72]" />
+                <span>View Profile</span>
+              </Link>
+            </DropdownMenuItem>
+          )}
+
           <DropdownMenuItem asChild>
             <Link
               href={dashboardHref}

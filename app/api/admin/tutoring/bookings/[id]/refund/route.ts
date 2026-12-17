@@ -1,3 +1,4 @@
+
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 
@@ -32,9 +33,10 @@ export async function POST(_request: Request, { params }: RouteContext) {
       select: {
         id: true,
         status: true,
+        paymentAmount: true,
+        paymentCurrency: true,
         paymentIntentId: true,
         stripeSessionId: true,
-        service: { select: { price: true, currency: true } },
         studentId: true,
       },
     });
@@ -55,36 +57,122 @@ export async function POST(_request: Request, { params }: RouteContext) {
 
     if (!booking.paymentIntentId) {
       return NextResponse.json(
-        { error: "This booking has no confirmed Stripe payment to refund." },
+        {
+          error: "This booking has no confirmed Stripe payment to refund.",
+        },
         { status: 409 },
       );
     }
 
-    const existing = await stripe.refunds.list({
-      payment_intent: booking.paymentIntentId,
-      limit: 100,
-    });
+    if (
+      booking.paymentAmount == null ||
+      !Number.isInteger(booking.paymentAmount) ||
+      booking.paymentAmount <= 0
+    ) {
+      return NextResponse.json(
+        { error: "Booking has no valid payment amount snapshot." },
+        { status: 409 },
+      );
+    }
 
-    const alreadyRefunded = existing.data.reduce(
-      (sum, refund) => sum + (refund.amount ?? 0),
-      0,
+    const currency = booking.paymentCurrency?.trim().toLowerCase();
+
+    if (!currency || !/^[a-z]{3}$/.test(currency)) {
+      return NextResponse.json(
+        { error: "Booking has no valid payment currency snapshot." },
+        { status: 409 },
+      );
+    }
+
+        // Verify that the booking snapshot matches the original Stripe payment.
+    const paymentIntent = await stripe.paymentIntents.retrieve(
+      booking.paymentIntentId,
     );
 
-    const expected = booking.service?.price ?? 0;
+    if (paymentIntent.status !== "succeeded") {
+      return NextResponse.json(
+        { error: "The original Stripe payment is not confirmed as successful." },
+        { status: 409 },
+      );
+    }
 
-    if (alreadyRefunded >= expected) {
+    if (
+      paymentIntent.amount_received !== booking.paymentAmount ||
+      paymentIntent.currency.toLowerCase() !== currency
+    ) {
+      console.error("Tutoring refund payment snapshot mismatch:", {
+        bookingId: booking.id,
+        bookingAmount: booking.paymentAmount,
+        stripeAmountReceived: paymentIntent.amount_received,
+        bookingCurrency: currency,
+        stripeCurrency: paymentIntent.currency,
+      });
+
+      return NextResponse.json(
+        {
+          error:
+            "Booking payment snapshot does not match the original Stripe payment. Manual reconciliation is required.",
+        },
+        { status: 409 },
+      );
+    }
+
+    // Retrieve all refunds because Stripe may paginate beyond 100.
+    // Only successful refunds count against the refundable balance.
+    let alreadyRefunded = 0;
+    let startingAfter: string | undefined;
+
+    do {
+      const page = await stripe.refunds.list({
+        payment_intent: booking.paymentIntentId,
+        limit: 100,
+        ...(startingAfter ? { starting_after: startingAfter } : {}),
+      });
+
+      for (const refund of page.data) {
+        if (refund.status !== "succeeded") {
+          continue;
+        }
+
+        if (refund.currency.toLowerCase() !== currency) {
+          return NextResponse.json(
+            {
+              error:
+                "Existing successful refund currency does not match the booking payment currency.",
+            },
+            { status: 409 },
+          );
+        }
+
+        alreadyRefunded += refund.amount;
+      }
+
+      startingAfter = page.has_more
+        ? page.data[page.data.length - 1]?.id
+        : undefined;
+
+      if (page.has_more && !startingAfter) {
+        throw new Error(
+          "Stripe refund pagination returned has_more without a final refund ID.",
+        );
+      }
+    } while (startingAfter);
+
+    const remainingRefund = booking.paymentAmount - alreadyRefunded;
+
+    if (remainingRefund <= 0) {
       return NextResponse.json({
         success: true,
         alreadyRefunded: true,
         amount: alreadyRefunded,
-        currency: booking.service?.currency ?? "usd",
+        currency,
       });
     }
 
     const refund = await stripe.refunds.create(
       {
         payment_intent: booking.paymentIntentId,
-        amount: expected - alreadyRefunded,
+        amount: remainingRefund,
         metadata: {
           bookingId: booking.id,
           reason: "tutoring_booking_cancellation",
@@ -92,7 +180,10 @@ export async function POST(_request: Request, { params }: RouteContext) {
         },
       },
       {
-        idempotencyKey: `justdy-tutoring-refund-${booking.id}`,
+        // Amount-specific key avoids Stripe reusing an earlier
+        // idempotent response if a later partial refund is required.
+        idempotencyKey:
+          `justdy-tutoring-refund-${booking.id}-${remainingRefund}`,
       },
     );
 
@@ -101,9 +192,11 @@ export async function POST(_request: Request, { params }: RouteContext) {
       refundId: refund.id,
       amount: refund.amount,
       currency: refund.currency,
+      status: refund.status,
     });
   } catch (error) {
     console.error("Admin tutoring refund error:", error);
+
     return NextResponse.json(
       { error: "Unable to process this tutoring refund." },
       { status: 502 },

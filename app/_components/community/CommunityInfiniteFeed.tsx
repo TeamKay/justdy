@@ -20,6 +20,7 @@ import SocialPostShare from "@/app/_components/community/SocialPostShare";
 import SocialPostDeleteButton from "@/app/_components/community/SocialPostDeleteButton";
 import SocialPostVideoPlayer from "@/app/_components/community/SocialPostVideoPlayer";
 import SocialQuestionThread from "@/app/_components/community/SocialQuestionThread";
+import SocialChallengeParticipation from "@/app/_components/community/SocialChallengeParticipation";
 
 import { getSocialPostText } from "@/lib/social/rich-text";
 import type {
@@ -108,6 +109,9 @@ export default function CommunityInfiniteFeed({
   initialNextCursor,
 }: Props) {
   const [posts, setPosts] = useState<SocialFeedPost[]>(initialPosts);
+  const [openPanels, setOpenPanels] = useState<
+    Record<string, "comments" | "question" | null>
+  >({});
   const [hasMore, setHasMore] = useState(initialHasMore);
   const [nextCursor, setNextCursor] = useState<string | null>(
     initialNextCursor,
@@ -249,6 +253,7 @@ if (currentSentinel) {
         <div className="mt-3 grid grid-cols-1 items-start gap-4 sm:mt-5 sm:gap-5">
           {posts.map((post, postIndex) => {
             const note = classroomNotes[postIndex % classroomNotes.length];
+            const activePanel = openPanels[post.id] ?? null;
 
             const authorName =
               post.author.displayName ||
@@ -298,7 +303,7 @@ if (currentSentinel) {
                         height={900}
                         unoptimized
                         sizes="(max-width: 768px) 100vw, 720px"
-                        className="mx-auto block h-auto max-h-[560px] w-full max-w-full object-contain"
+                        className="mx-auto block h-auto max-h-140 w-full max-w-full object-contain"
                       />
                     ) : (
                       <a
@@ -500,7 +505,7 @@ if (currentSentinel) {
                 </div>
 
                 <div
-                  className="relative z-10 grid min-w-0 grid-cols-[repeat(4,minmax(0,auto))_minmax(0,1fr)] grid-rows-[auto_auto] items-center gap-x-1.5 gap-y-0 border-t px-2.5 py-3 sm:gap-x-4 sm:px-6 sm:py-3.5"
+                  className="relative z-10 grid min-w-0 mb-5 grid-cols-[repeat(4,minmax(0,auto))_minmax(0,1fr)] grid-rows-[auto_auto] items-center gap-x-1.5 gap-y-0 border-t px-2.5 py-3 sm:gap-x-4 sm:px-6 sm:py-3.5"
                   style={{
                     borderColor: "rgba(75,65,40,0.24)",
                     color: "#292719",
@@ -518,6 +523,13 @@ if (currentSentinel) {
                   </div>
 
                   <SocialPostComments
+                    isOpen={activePanel === "comments"}
+                    onOpenChange={(open) =>
+                      setOpenPanels((current) => ({
+                        ...current,
+                        [post.id]: open ? "comments" : null,
+                      }))
+                    }
                     postId={post.id}
                     postAuthorId={post.author.id}
                     currentUserId={viewer.id}
@@ -557,8 +569,22 @@ if (currentSentinel) {
 
                   </div>
 
+                  {post.postType === "CHALLENGE" && post.challenge && (
+                    <SocialChallengeParticipation
+                      challenge={post.challenge}
+                      viewer={viewer}
+                    />
+                  )}
+
                   {post.postType === "QUESTION" && (
                     <SocialQuestionThread
+                      isOpen={activePanel === "question"}
+                      onOpenChange={(open) =>
+                        setOpenPanels((current) => ({
+                          ...current,
+                          [post.id]: open ? "question" : null,
+                        }))
+                      }
                       postId={post.id}
                       isAuthenticated={viewer.isAuthenticated}
                       canParticipate={viewer.canParticipate}

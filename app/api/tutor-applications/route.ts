@@ -162,20 +162,19 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      if (user.role === "TUTOR" || user.teachingProfile) {
-        return errorResponse(
-          "You already have a teaching profile. Please manage your existing profile instead.",
-          409,
-        );
-      }
+     if (user.role === "TUTOR" || user.teachingProfile) {
+  return errorResponse(
+    "You already have a teaching profile. Please manage your existing profile instead.",
+    409,
+  );
+}
 
-      if (user.role !== "LEARNER") {
-        return errorResponse(
-          "This account is not eligible to submit a tutor application.",
-          403,
-        );
-      }
-
+if (user.role !== "LEARNER" && user.role !== "ADMIN") {
+  return errorResponse(
+    "This account is not eligible to submit a tutor application.",
+    403,
+  );
+}
       if (
         email &&
         email !== user.email.trim().toLowerCase()

@@ -1,3 +1,4 @@
+
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -12,6 +13,10 @@ import {
 
 import prisma from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import {
+  CAPABILITIES,
+  hasCapability,
+} from "@/lib/auth/capabilities";
 
 export const dynamic = "force-dynamic";
 
@@ -69,13 +74,14 @@ export default async function LearnerSessionsPage() {
   if (!session?.user?.id) {
     redirect("/auth?mode=signin");
   }
+
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
     select: {
       id: true,
       name: true,
+      email: true,
       emailVerified: true,
-      role: true,
       studentProfile: {
         select: {
           gradeLevel: true,
@@ -90,19 +96,45 @@ export default async function LearnerSessionsPage() {
 
   if (!user.emailVerified) {
     redirect(
-      `/verify-request?email=${encodeURIComponent(session.user.email ?? "")}`,
+      `/verify-request?email=${encodeURIComponent(user.email ?? "")}`,
     );
   }
 
-if (String(user.role).toUpperCase() !== "LEARNER") {
-  redirect("/dashboard");
-}
+  /*
+   * LEARNER CAPABILITY
+   *
+   * Every active account can access learner sessions,
+   * regardless of whether its application role is
+   * LEARNER, TUTOR, or ADMIN.
+   *
+   * The capability service also checks account status.
+   */
 
-if (!user.studentProfile?.gradeLevel?.trim()) {
-  redirect("/learner/setup?next=%2Fdashboard%2Fsessions");
-}
+  const canAccessLearning = await hasCapability(
+    user.id,
+    CAPABILITIES.LEARN,
+  );
+
+  if (!canAccessLearning) {
+    redirect("/auth?mode=signin");
+  }
+
+  /*
+   * Preserve the existing learner profile requirement.
+   */
+
+  if (!user.studentProfile?.gradeLevel?.trim()) {
+    redirect("/learner/setup?next=%2Fdashboard%2Fsessions");
+  }
 
   const now = new Date();
+
+  /*
+   * SESSION QUERIES
+   *
+   * Both queries are restricted to sessions where the
+   * authenticated account is the learner.
+   */
 
   const [upcoming, completed] = await Promise.all([
     prisma.tutoringSession.findMany({

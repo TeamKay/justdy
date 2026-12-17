@@ -712,13 +712,9 @@ function TutorFeedback({ sessions }: { sessions: CompletedSession[] }) {
 export default async function LearnerProgressPage() {
   const data = await getDashboardData();
 
-  if (!data.account.isLearner) {
-    redirect(
-      data.account.isTeacherAdmin
-        ? "/dashboard/teacher"
-        : "/auth?mode=signin",
-    );
-  }
+if (!data.account.isLearner) {
+  redirect("/auth?mode=signin");
+}
 
   if (!data.account.hasLearningProfile) {
   redirect("/learner/setup?next=%2Fdashboard%2Fprogress");
@@ -727,7 +723,7 @@ export default async function LearnerProgressPage() {
 const activities = data.learningActivities;
 const assessmentTrends = calculateAssessmentPerformanceTrends(activities);
 const skillInsights = calculateLearningSkillInsights(activities);
-  const sessions = data.completedSessions;
+  const sessions = data.learnerCompletedSessions;
   const challengeAttempts = data.dailyChallengeAttempts ?? [];
   const weeklyProgress = calculateWeeklyLearningProgress({
       activities,

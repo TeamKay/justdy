@@ -1,7 +1,8 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { MoreHorizontal, Pencil, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -33,6 +34,7 @@ export default function SocialPostDeleteButton({
   media,
 }: SocialPostDeleteButtonProps) {
   const router = useRouter();
+  const menuRootRef = useRef<HTMLDivElement>(null);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -40,6 +42,57 @@ export default function SocialPostDeleteButton({
   const [pending, setPending] = useState(false);
 
   const structuredPost = Boolean(parseSocialPostBlockDocument(content));
+
+  // Close the options dropdown when clicking or tapping outside it.
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target;
+
+      if (
+        target instanceof Node &&
+        !menuRootRef.current?.contains(target)
+      ) {
+        setMenuOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+      }
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [menuOpen]);
+
+  // Lock background scrolling while the confirmation is open.
+  useEffect(() => {
+    if (!confirmOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && !pending) {
+        setConfirmOpen(false);
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [confirmOpen, pending]);
 
   function handleEdit() {
     setMenuOpen(false);
@@ -78,87 +131,48 @@ export default function SocialPostDeleteButton({
     }
   }
 
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        onClick={() => setMenuOpen((open) => !open)}
-        aria-label="Post options"
-        aria-expanded={menuOpen}
-        title="Post options"
-        className="flex h-9 w-9 items-center justify-center rounded-full text-[#E4E5E7] transition hover:bg-white/10 hover:text-white"
-      >
-        <MoreHorizontal className="h-5 w-5" />
-      </button>
-
-      {menuOpen && (
+  const deleteConfirmation = confirmOpen
+    ? createPortal(
         <div
-          className="absolute right-0 top-11 z-30 w-48 overflow-hidden rounded-xl border border-white/15 bg-[#20242B] p-1.5 shadow-xl"
-          style={{
-            backgroundImage: chalkboardBackground,
-            backgroundSize: "cover",
-            backgroundPosition: "center",
-          }}
-        >
-          <button
-            type="button"
-            onClick={handleEdit}
-            className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-[#E4E5E7] transition hover:bg-white/10 hover:text-[#8AD7C5]"
-          >
-            <Pencil className="h-4 w-4" />
-            Edit post
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setMenuOpen(false);
-              setConfirmOpen(true);
-            }}
-            className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-red-300 transition hover:bg-red-500/15 hover:text-red-200"
-          >
-            <Trash2 className="h-4 w-4" />
-            Delete post
-          </button>
-        </div>
-      )}
-
-      {confirmOpen && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[100000] flex min-h-[100dvh] w-screen items-center justify-center bg-black/75 p-4 backdrop-blur-md"
           role="presentation"
-          onClick={() => {
-            if (!pending) setConfirmOpen(false);
+          onMouseDown={(event) => {
+            if (
+              event.target === event.currentTarget &&
+              !pending
+            ) {
+              setConfirmOpen(false);
+            }
           }}
         >
           <section
             role="alertdialog"
             aria-modal="true"
-            aria-labelledby="delete-post-title"
-            aria-describedby="delete-post-description"
-            className="w-full max-w-sm overflow-hidden rounded-2xl border border-white/15 bg-[#20242B] p-6 shadow-2xl"
+            aria-labelledby={`delete-post-title-${postId}`}
+            aria-describedby={`delete-post-description-${postId}`}
+            className="relative w-full max-w-sm overflow-hidden rounded-2xl border border-white/15 bg-[#20242B] p-6 shadow-[0_25px_90px_rgba(0,0,0,0.7)]"
             style={{
               backgroundImage: chalkboardBackground,
               backgroundSize: "cover",
               backgroundPosition: "center",
             }}
-            onClick={(event) => event.stopPropagation()}
+            onMouseDown={(event) => event.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2
-                  id="delete-post-title"
+                  id={`delete-post-title-${postId}`}
                   className="text-lg font-bold text-white"
                 >
                   Delete this post?
                 </h2>
 
                 <p
-                  id="delete-post-description"
+                  id={`delete-post-description-${postId}`}
                   className="mt-2 text-sm leading-6 text-[#D0D3D8]"
                 >
-                  This post will be removed from the community feed. This
-                  action cannot be undone from the feed.
+                  This post will be removed from the community feed.
+                  This action cannot be undone from the feed.
                 </p>
               </div>
 
@@ -193,8 +207,61 @@ export default function SocialPostDeleteButton({
               </button>
             </div>
           </section>
+        </div>,
+        document.body,
+      )
+    : null;
+
+  return (
+    <div ref={menuRootRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setMenuOpen((open) => !open)}
+        aria-label="Post options"
+        aria-expanded={menuOpen}
+        aria-haspopup="menu"
+        title="Post options"
+        className="flex h-9 w-9 items-center justify-center rounded-full text-[#27292c] transition hover:bg-white/10 hover:text-[#1f1f03]"
+      >
+        <MoreHorizontal className="h-5 w-5" />
+      </button>
+
+      {menuOpen && (
+        <div
+          role="menu"
+          className="absolute right-0 top-11 z-30 w-48 overflow-hidden rounded-xl border border-white/15 bg-[#20242B] p-1.5 shadow-xl"
+          style={{
+            backgroundImage: chalkboardBackground,
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+          }}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={handleEdit}
+            className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-[#E4E5E7] transition hover:bg-white/10 hover:text-[#8AD7C5]"
+          >
+            <Pencil className="h-4 w-4" />
+            Edit post
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setMenuOpen(false);
+              setConfirmOpen(true);
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-red-300 transition hover:bg-red-500/15 hover:text-red-200"
+          >
+            <Trash2 className="h-4 w-4" />
+            Delete post
+          </button>
         </div>
       )}
+
+      {deleteConfirmation}
 
       {editOpen && (
         <SocialPostEditButton

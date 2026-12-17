@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
-import { requireSocialParticipation } from "@/lib/social/require-social-participation";
+
 import {
   createSocialProfileSchema,
   updateSocialProfileSchema,
@@ -203,64 +203,3 @@ export async function updateSocialProfile(input: unknown) {
   };
 }
 
-/**
- * Legacy compatibility action.
- * Social profile identity is public under the current platform policy.
- * Participation eligibility is checked before enforcing the public setting.
- */
-export async function updateSocialProfilePrivacy(input: unknown) {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-
-  if (!session?.user) {
-    return {
-      success: false as const,
-      error: "You must be signed in to change profile privacy.",
-    };
-  }
-
-  if (
-    !input ||
-    typeof input !== "object" ||
-    Array.isArray(input) ||
-    typeof (input as { isPrivate?: unknown }).isPrivate !== "boolean"
-  ) {
-    return {
-      success: false as const,
-      error: "Choose a valid profile privacy setting.",
-    };
-  }
-
-  const eligibility = await requireSocialParticipation(session.user.id);
-
-  if (!eligibility.allowed) {
-    return {
-      success: false as const,
-      error: eligibility.error,
-    };
-  }
-
-  const profile = await prisma.socialProfile.update({
-    where: {
-      userId: session.user.id,
-    },
-    data: {
-      isPrivate: false,
-    },
-    select: {
-      username: true,
-      isPrivate: true,
-    },
-  });
-
-  revalidatePath("/");
-  revalidatePath(`/profile/${profile.username}`);
-  revalidatePath("/settings");
-  revalidatePath("/dashboard/settings");
-
-  return {
-    success: true as const,
-    profile,
-  };
-}

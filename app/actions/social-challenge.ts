@@ -42,7 +42,6 @@ export async function joinSocialChallenge(challengeId: unknown) {
         where: { id: session.user.id },
         select: {
           id: true,
-          role: true,
           status: true,
           emailVerified: true,
           socialProfile: {
@@ -68,11 +67,7 @@ export async function joinSocialChallenge(challengeId: unknown) {
       throw new Error("Your account could not be found.");
     }
 
-    if (learner.role !== "LEARNER") {
-      throw new Error(
-        "Only learner accounts can join mathematics challenges.",
-      );
-    }
+
 
       // 2. Retrieve and validate the challenge.
       const challenge = await tx.socialChallenge.findUnique({
@@ -262,7 +257,6 @@ export async function submitSocialChallengeAnswer(
         where: { id: session.user.id },
         select: {
           id: true,
-          role: true,
           status: true,
            emailVerified: true,
           socialProfile: {
@@ -287,11 +281,6 @@ export async function submitSocialChallengeAnswer(
       throw new Error("Your account could not be found.");
     }
 
-    if (learner.role !== "LEARNER") {
-      throw new Error(
-        "Only learner accounts can submit challenge answers.",
-      );
-    }
       // 2. Retrieve and validate the challenge.
       const challenge = await tx.socialChallenge.findUnique({
         where: {

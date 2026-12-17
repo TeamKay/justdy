@@ -1,3 +1,4 @@
+
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 
@@ -53,17 +54,24 @@ export default async function LearnersPage() {
     redirect("/auth?mode=signin");
   }
 
+  // This page is an administrator-only reporting page.
   if (currentUser.role !== "ADMIN") {
     redirect("/dashboard");
   }
 
-  const learners = await prisma.user.findMany({
-    where: {
-      role: "LEARNER",
-      status: {
-        not: "Deleted",
-      },
+  // A completed StudentProfile identifies an account that has
+  // completed learner setup, independently of its primary role.
+  const learnerWhere = {
+    status: {
+      not: "Deleted" as const,
     },
+    studentProfile: {
+      isNot: null,
+    },
+  };
+
+  const learners = await prisma.user.findMany({
+    where: learnerWhere,
     orderBy: {
       createdAt: "desc",
     },
@@ -95,17 +103,13 @@ export default async function LearnersPage() {
     completedSessionCounts,
   ] = await Promise.all([
     prisma.user.count({
-      where: {
-        role: "LEARNER",
-        status: { not: "Deleted" },
-      },
+      where: learnerWhere,
     }),
 
     prisma.user.count({
       where: {
-        role: "LEARNER",
+        ...learnerWhere,
         emailVerified: true,
-        status: { not: "Deleted" },
       },
     }),
 
@@ -197,6 +201,7 @@ export default async function LearnersPage() {
   }));
 
   const currentMonth = new Date();
+
   const newThisMonth = learners.filter(
     (learner) =>
       learner.createdAt.getFullYear() === currentMonth.getFullYear() &&

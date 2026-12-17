@@ -78,7 +78,7 @@ export type LearningActivity = {
   status: string;
   score: number | null;
   maxScore: number | null;
-   answers: unknown;
+  answers: unknown;
   createdAt: Date;
   completedAt: Date | null;
   metadata: unknown;
@@ -128,12 +128,37 @@ export type ClientGrowthPoint = {
   value: number;
 };
 
+/*
+ * DASHBOARD ACCOUNT CAPABILITIES
+ *
+ * isLearner:
+ * Every active account.
+ *
+ * isTeacher:
+ * Eligible role with verified TeachingProfile.
+ *
+ * isAdmin:
+ * Administrator role.
+ *
+ * isTeacherAdmin:
+ * Temporary compatibility property for older components.
+ */
+
 export type DashboardAccount = {
   name: string;
   email: string;
   imageUrl: string | null;
+
   isLearner: boolean;
+  isTeacher: boolean;
+  isAdmin: boolean;
+
+  /**
+   * @deprecated
+   * Use isTeacher or isAdmin separately.
+   */
   isTeacherAdmin: boolean;
+
   hasLearningProfile: boolean;
   teachingVerification: string | null;
   teachingHeadline: string | null;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -45,9 +45,7 @@ export default function SocialPostReactions({
   canParticipate,
 }: SocialPostReactionsProps) {
   const router = useRouter();
-
-  const backgroundImage =
-    "linear-gradient(rgba(13, 18, 25, 0.48), rgba(13, 18, 25, 0.56)), url('/images/justdy-chalkboard-background.webp')";
+  const reactionMenuRef = useRef<HTMLDivElement>(null);
 
   const [reaction, setReaction] = useState<SocialReactionType | null>(
     reactionOptions.some((option) => option.type === viewerReaction)
@@ -59,6 +57,27 @@ export default function SocialPostReactions({
   const [count, setCount] = useState(reactionCount);
   const [pending, setPending] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target;
+
+      if (
+        target instanceof Node &&
+        !reactionMenuRef.current?.contains(target)
+      ) {
+        setMenuOpen(false);
+      }
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown);
+
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [menuOpen]);
 
   const selectedOption = reactionOptions.find(
     (option) => option.type === reaction,
@@ -104,7 +123,7 @@ export default function SocialPostReactions({
 
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <div className="relative">
+      <div ref={reactionMenuRef} className="relative">
         <button
           type="button"
           onClick={() => {
@@ -120,11 +139,11 @@ export default function SocialPostReactions({
           disabled={pending || (isAuthenticated && !canParticipate)}
           aria-label="Choose a reaction"
           aria-expanded={menuOpen}
-          className="flex h-10 items-center gap-2 rounded-lg px-2 transition hover:bg-[#1c2734eb] disabled:opacity-50"
+          className="flex h-10 items-center gap-2 rounded-lg px-2 transition hover:bg-[#ced68ce7]"
         >
           <CurrentIcon
             className={`h-5 w-5 ${
-              reaction ? "text-[#8AD7C5]" : "text-[#F1F0EC]"
+              reaction ? "text-[#ffffff]" : "text-[#ffffff]"
             }`}
           />
 
@@ -135,8 +154,7 @@ export default function SocialPostReactions({
 
         {menuOpen && (
           <div
-            className="absolute bottom-full left-0 z-30 mb-2 flex items-center gap-1 rounded-lg border border-[#8AD7C5]/25 bg-[#101923]/95 p-2 shadow-xl shadow-black/40 backdrop-blur-xl"
-            style={{ backgroundImage }}
+            className="absolute bottom-full left-0 z-30 mb-2 flex items-center gap-1 rounded-xl border border-[#8AD7C5]/35 bg-[#000000] p-1.5 shadow-xl shadow-black/50 backdrop-blur-md"
           >
             {reactionOptions.map((option) => {
               const Icon = option.icon;
@@ -151,13 +169,17 @@ export default function SocialPostReactions({
                   aria-pressed={selected}
                   disabled={pending}
                   onClick={() => handleReaction(option.type)}
-                  className={`flex h-10 w-10 items-center justify-center rounded-full transition hover:-translate-y-1 hover:bg-[#8AD7C5]/15 ${
+                  className={`flex h-10 w-10 items-center justify-center rounded-lg transition-all duration-150 ${
                     selected
-                      ? "bg-[#8AD7C5]/20 text-[#8AD7C5]"
-                      : "text-[#D5DDE0]"
+                      ? "bg-[#cfdfdb] shadow-xs"
+                      : "bg-white/20 hover:-translate-y-0.5 hover:bg-white/20"
                   }`}
                 >
-                  <Icon className="h-5 w-5" />
+                  <Icon
+                    className="h-5 w-5 shrink-0 stroke-[2.25]"
+                    stroke={selected ? "#08221D" : "#FFFFFF"}
+                    color={selected ? "#08221D" : "#FFFFFF"}
+                  />
                 </button>
               );
             })}
@@ -168,7 +190,7 @@ export default function SocialPostReactions({
       {!isAuthenticated && (
         <Link
           href="/auth?mode=signin"
-          className="text-xs font-semibold text-[#8AD7C5] hover:underline"
+          className="text-xs font-semibold text-[#381ba1] hover:underline"
         >
           Sign in to react
         </Link>

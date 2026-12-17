@@ -77,18 +77,6 @@ export async function GET(
         };
 
 
-        if (viewerId && !viewer) {
-  return NextResponse.json(
-    { error: "An active Justdy social profile is required." },
-    {
-      status: 403,
-      headers: {
-        "Cache-Control": "private, no-store",
-      },
-    },
-  );
-}
-
     const storyAuthorWhere = {
       is: {
         status: "Active" as const,

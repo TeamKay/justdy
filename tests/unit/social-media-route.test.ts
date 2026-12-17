@@ -12,7 +12,7 @@ const { authMock, prismaMock, accessMock, storageMock } = vi.hoisted(() => ({
       author: {
         is: {
           status: "Active",
-          socialProfile: { is: { status: "ACTIVE", isPrivate: false } },
+          socialProfile: { is: { status: "ACTIVE" } },
         },
       },
     },

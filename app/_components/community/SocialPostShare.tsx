@@ -88,7 +88,7 @@ export default function SocialPostShare({
       disabled={pending}
       aria-label={`Share post. ${shareCount} shares`}
       title={`${shareCount} shares`}
-      className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-2 text-[#ffffff] transition hover:bg-[#147D72]/10 hover:text-[#147D72] disabled:cursor-not-allowed disabled:opacity-50"
+      className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg px-2 text-[#ffffff] transition hover:bg-[#147D72]/10 hover:text-[#147D72] disabled:cursor-not-allowed disabled:opacity-50"
     >
       <Share2 className="h-5 w-5" />
       <span className="min-w-[1ch] text-sm font-semibold tabular-nums">

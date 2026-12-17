@@ -1,89 +1,71 @@
 "use client";
 
-import { useState } from "react";
-import { Mail, LoaderCircle, CheckCircle2 } from "lucide-react";
+import { useState, useTransition } from "react";
+import { Mail, Loader } from "lucide-react";
+import { toast } from "sonner";
+
+import { Button } from "@/app/_components/ui/button";
+import { resendVerificationEmail } from "@/app/actions/resend-verification";
 
 interface ResendVerificationProps {
   email: string;
 }
 
-export default function ResendVerification({ email }: ResendVerificationProps) {
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState("");
-  const [success, setSuccess] = useState(false);
+export default function ResendVerification({
+  email,
+}: ResendVerificationProps) {
+  const [isPending, startTransition] = useTransition();
+  const [sentRequest, setSentRequest] = useState(false);
 
-  async function handleResend() {
-    if (!email || loading) return;
-
-    setLoading(true);
-    setMessage("");
-    setSuccess(false);
-
-    try {
-      const response = await fetch("/api/auth/resend-verification", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-
-      const data = await response.json().catch(() => null);
-
-      if (!response.ok) {
-        throw new Error(
-          data?.error ||
-            "Unable to request another verification email. Please try again.",
-        );
-      }
-
-      setSuccess(true);
-      setMessage(
-        data?.message ||
-          "If your account needs verification, a new email will be sent shortly.",
-      );
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "Something went wrong. Please try again.",
-      );
-    } finally {
-      setLoading(false);
+  function handleResend() {
+    if (!email.trim()) {
+      toast.error("Email address is missing.");
+      return;
     }
+
+    startTransition(async () => {
+      const result = await resendVerificationEmail({ email });
+
+      if (result.success) {
+        setSentRequest(true);
+        toast.success(result.message);
+      } else {
+        toast.error(result.message);
+      }
+    });
   }
 
   return (
-    <div className="mt-4">
-      <button
+    <div className="mt-5">
+      <Button
         type="button"
+        variant="outline"
+        className="w-full"
+        disabled={isPending || sentRequest || !email.trim()}
         onClick={handleResend}
-        disabled={loading || !email}
-        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-border bg-background px-5 text-sm font-semibold text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {loading ? (
-          <LoaderCircle className="h-4 w-4 animate-spin" />
-        ) : success ? (
-          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+        {isPending ? (
+          <>
+            <Loader className="mr-2 h-4 w-4 animate-spin" />
+            Requesting email...
+          </>
+        ) : sentRequest ? (
+          <>
+            <Mail className="mr-2 h-4 w-4" />
+            Verification email requested
+          </>
         ) : (
-          <Mail className="h-4 w-4" />
+          <>
+            <Mail className="mr-2 h-4 w-4" />
+            Resend verification email
+          </>
         )}
-        {loading
-          ? "Requesting verification email..."
-          : success
-            ? "Resend another email"
-            : "Resend Verification Email"}
-      </button>
+      </Button>
 
-      {message && (
-        <p
-          role={success ? "status" : "alert"}
-          aria-live="polite"
-          className={`mt-3 text-sm leading-5 ${
-            success ? "text-emerald-600" : "text-destructive"
-          }`}
-        >
-          {message}
-        </p>
-      )}
+      <p className="mt-2 text-xs leading-5 text-muted-foreground">
+        You can request another verification email if the first one did not
+        arrive. Check your spam or junk folder too.
+      </p>
     </div>
   );
 }

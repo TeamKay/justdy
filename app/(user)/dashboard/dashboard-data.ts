@@ -4,6 +4,10 @@ import { redirect } from "next/navigation";
 import { syncLearningAchievements } from "@/lib/learning/achievements";
 import prisma from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import {
+  CAPABILITIES,
+  hasCapability,
+} from "@/lib/auth/capabilities";
 
 export const dynamic = "force-dynamic";
 
@@ -38,15 +42,18 @@ export async function getDashboardData() {
       id: true,
       name: true,
       email: true,
-     studentProfile: {
+      imageUrl: true,
+      role: true,
+      status: true,
+      emailVerified: true,
+
+      studentProfile: {
         select: {
           gradeLevel: true,
           weeklyLearningTarget: true,
         },
       },
-      imageUrl: true,
-      role: true,
-      emailVerified: true,
+
       teachingProfile: {
         select: {
           verificationStatus: true,
@@ -61,23 +68,50 @@ export async function getDashboardData() {
   }
 
   if (!user.emailVerified) {
-    redirect(`/verify-request?email=${encodeURIComponent(user.email)}`);
+    redirect(
+      `/verify-request?email=${encodeURIComponent(user.email)}`,
+    );
   }
 
   const normalizedRole = String(user.role ?? "")
     .trim()
     .toUpperCase();
 
-  const isTeacherAdmin = normalizedRole === "ADMIN";
-  const isLearner = normalizedRole === "LEARNER";
+  const isAdmin = normalizedRole === "ADMIN";
+
+  /*
+   * ACCOUNT CAPABILITIES
+   *
+   * Every active account can learn.
+   *
+   * Teaching requires an eligible role and a verified
+   * TeachingProfile.
+   *
+   * Payouts require a verified TUTOR account.
+   *
+   * The capability service also checks that the account
+   * is active.
+   */
+
+  const [isLearner, isTeacher, canReceivePayouts] =
+    await Promise.all([
+      hasCapability(userId, CAPABILITIES.LEARN),
+      hasCapability(userId, CAPABILITIES.TEACH),
+      hasCapability(userId, CAPABILITIES.RECEIVE_PAYOUTS),
+    ]);
+
+  // An inactive account has no learner capability.
+  if (!isLearner) {
+    redirect("/auth?mode=signin");
+  }
 
   const now = new Date();
 
   /*
    * LEARNER DASHBOARD DATA
    *
-   * Upcoming lessons are limited because they only power
-   * the next-lessons section on the dashboard.
+   * Every active account can access learner information,
+   * independently of its application role.
    */
 
   const learnerBookingsPromise = isLearner
@@ -132,7 +166,14 @@ export async function getDashboardData() {
         )
     : Promise.resolve([]);
 
-  const teacherBookingsPromise = isTeacherAdmin
+  /*
+   * TEACHER BOOKINGS
+   *
+   * Only accounts with verified teaching capability
+   * can load their educator bookings.
+   */
+
+  const teacherBookingsPromise = isTeacher
     ? prisma.booking.findMany({
         where: {
           educatorId: userId,
@@ -175,11 +216,11 @@ export async function getDashboardData() {
     : Promise.resolve([]);
 
   /*
-   * Learning activity history.
+   * LEARNING ACTIVITY HISTORY
    *
-   * Only learner records are loaded here. The progress page uses
-   * these records for completion counts, scores, and weekly trends.
+   * Available to every active account.
    */
+
   const learningActivitiesPromise = isLearner
     ? prisma.learningActivity.findMany({
         where: {
@@ -204,11 +245,12 @@ export async function getDashboardData() {
     : Promise.resolve([]);
 
   /*
-   * Daily challenge history.
+   * DAILY CHALLENGE HISTORY
    *
-   * Both correct and incorrect submissions count as genuine
-   * learning participation for streak calculations.
+   * Both correct and incorrect submissions count as
+   * genuine learning participation for streak calculations.
    */
+
   const dailyChallengeAttemptsPromise = isLearner
     ? prisma.dailyChallengeAttempt.findMany({
         where: {
@@ -228,64 +270,125 @@ export async function getDashboardData() {
     : Promise.resolve([]);
 
   /*
-   * Completed tutoring sessions.
+   * COMPLETED LEARNER SESSIONS
    *
-   * Learners receive a larger history for their progress page.
-   * Teachers/admins retain a smaller recent history.
+   * Only sessions where this account participated
+   * as the learner are returned.
    */
-  const completedSessionsPromise = prisma.tutoringSession.findMany({
-    where: {
-      OR: [
-        ...(isLearner ? [{ learnerId: userId }] : []),
-        ...(isTeacherAdmin ? [{ educatorId: userId }] : []),
-      ],
-      status: "COMPLETED",
-    },
-    orderBy: {
-      scheduledStart: "desc",
-    },
-    take: isLearner ? 365 : 6,
-    select: {
-      id: true,
-      scheduledStart: true,
-      scheduledEnd: true,
-      topic: true,
-      endedAt: true,
-      topicsCovered: true,
-      strengths: true,
-      needsPractice: true,
-      nextStep: true,
-      tutorNotes: true,
-      learnerOutcome: true,
-      learner: {
+
+  const learnerCompletedSessionsPromise = isLearner
+    ? prisma.tutoringSession.findMany({
+        where: {
+          learnerId: userId,
+          status: "COMPLETED",
+        },
+        orderBy: {
+          scheduledStart: "desc",
+        },
+        take: 365,
         select: {
           id: true,
-          name: true,
-          imageUrl: true,
+          scheduledStart: true,
+          scheduledEnd: true,
+          topic: true,
+          endedAt: true,
+          topicsCovered: true,
+          strengths: true,
+          needsPractice: true,
+          nextStep: true,
+          tutorNotes: true,
+          learnerOutcome: true,
+          learner: {
+            select: {
+              id: true,
+              name: true,
+              imageUrl: true,
+            },
+          },
+          educator: {
+            select: {
+              id: true,
+              name: true,
+              imageUrl: true,
+            },
+          },
+          service: {
+            select: {
+              id: true,
+              title: true,
+              subject: true,
+            },
+          },
         },
-      },
-      educator: {
-        select: {
-          id: true,
-          name: true,
-          imageUrl: true,
-        },
-      },
-      service: {
-        select: {
-          id: true,
-          title: true,
-          subject: true,
-        },
-      },
-    },
-  });
+      })
+    : Promise.resolve([]);
 
   /*
-   * TEACHER/ADMIN DATA
+   * COMPLETED TEACHER SESSIONS
+   *
+   * Only sessions where this account participated
+   * as the educator are returned.
+   *
+   * This is deliberately separate from learner sessions.
+   * An account with both capabilities must not have its
+   * learner sessions counted as teaching work.
    */
 
-  const latestPayoutPromise = isTeacherAdmin
+  const teacherCompletedSessionsPromise = isTeacher
+    ? prisma.tutoringSession.findMany({
+        where: {
+          educatorId: userId,
+          status: "COMPLETED",
+        },
+        orderBy: {
+          scheduledStart: "desc",
+        },
+        take: 6,
+        select: {
+          id: true,
+          scheduledStart: true,
+          scheduledEnd: true,
+          topic: true,
+          endedAt: true,
+          topicsCovered: true,
+          strengths: true,
+          needsPractice: true,
+          nextStep: true,
+          tutorNotes: true,
+          learnerOutcome: true,
+          learner: {
+            select: {
+              id: true,
+              name: true,
+              imageUrl: true,
+            },
+          },
+          educator: {
+            select: {
+              id: true,
+              name: true,
+              imageUrl: true,
+            },
+          },
+          service: {
+            select: {
+              id: true,
+              title: true,
+              subject: true,
+            },
+          },
+        },
+      })
+    : Promise.resolve([]);
+
+  /*
+   * PAYOUT DATA
+   *
+   * Payout information is restricted to accounts
+   * with RECEIVE_PAYOUTS capability.
+   */
+
+  const latestPayoutPromise = canReceivePayouts
     ? prisma.payout.findFirst({
         where: {
           educatorId: userId,
@@ -303,7 +406,14 @@ export async function getDashboardData() {
       })
     : Promise.resolve(null);
 
-  const adminStatsPromise = isTeacherAdmin
+  /*
+   * ADMINISTRATIVE STATISTICS
+   *
+   * These statistics are exclusively for administrators.
+   * They are not used to determine teaching access.
+   */
+
+  const adminStatsPromise = isAdmin
     ? Promise.all([
         prisma.user.count(),
 
@@ -359,7 +469,8 @@ export async function getDashboardData() {
     learnerBookings,
     teacherBookings,
     learningActivities,
-    completedSessions,
+    learnerCompletedSessions,
+    teacherCompletedSessions,
     dailyChallengeAttempts,
     latestPayout,
     adminStats,
@@ -367,7 +478,8 @@ export async function getDashboardData() {
     learnerBookingsPromise,
     teacherBookingsPromise,
     learningActivitiesPromise,
-    completedSessionsPromise,
+    learnerCompletedSessionsPromise,
+    teacherCompletedSessionsPromise,
     dailyChallengeAttemptsPromise,
     latestPayoutPromise,
     adminStatsPromise,
@@ -376,47 +488,71 @@ export async function getDashboardData() {
   /*
    * PERSISTENT LEARNING ACHIEVEMENTS
    *
-   * Reconcile eligible achievements for learners and persist
-   * newly earned records in user_achievement.
-   *
-   * The achievement service uses skipDuplicates to prevent
-   * the same user from earning the same achievement twice.
+   * Reconcile and persist eligible learning achievements.
    */
- const userAchievements = isLearner
-  ? await syncLearningAchievements(userId)
-  : [];
+
+  const userAchievements = isLearner
+    ? await syncLearningAchievements(userId)
+    : [];
+
+  /*
+   * RETURN DASHBOARD DATA
+   */
 
   return {
-   account: {
-    name: user.name ?? "there",
-    email: user.email,
-    imageUrl: user.imageUrl,
-    isLearner,
-    isTeacherAdmin,
-    hasLearningProfile: Boolean(user.studentProfile?.gradeLevel?.trim()),
-    weeklyLearningTarget:
-      user.studentProfile?.weeklyLearningTarget ?? 5,
-    teachingVerification:
-      user.teachingProfile?.verificationStatus ?? null,
-    teachingHeadline: user.teachingProfile?.headline ?? null,
-  },
+    account: {
+      name: user.name ?? "there",
+      email: user.email,
+      imageUrl: user.imageUrl,
+
+      // Independent account capabilities.
+      isLearner,
+      isTeacher,
+      isAdmin,
+
+      // Temporary compatibility alias.
+      // New code should use isTeacher or isAdmin directly.
+      isTeacherAdmin: isTeacher,
+
+      hasLearningProfile: Boolean(
+        user.studentProfile?.gradeLevel?.trim(),
+      ),
+
+      weeklyLearningTarget:
+        user.studentProfile?.weeklyLearningTarget ?? 5,
+
+      teachingVerification:
+        user.teachingProfile?.verificationStatus ?? null,
+
+      teachingHeadline:
+        user.teachingProfile?.headline ?? null,
+    },
 
     learnerUpcoming: learnerBookings,
     teacherUpcoming: teacherBookings,
 
-    completedSessions,
+    // Role-specific completed-session collections.
+    learnerCompletedSessions,
+    teacherCompletedSessions,
+
+    // Temporary compatibility alias for existing consumers.
+    // New dashboard code should use the role-specific fields.
+    completedSessions: learnerCompletedSessions,
+
     learningActivities,
+
     dailyChallengeAttempts:
       dailyChallengeAttempts as DailyChallengeAttemptRecord[],
 
     userAchievements,
+
     latestPayout,
     adminStats,
-    weeklyLearningTarget:
-  user.studentProfile?.weeklyLearningTarget ?? 5,
 
-    // These remain empty because the current dashboard source
-    // does not populate client-growth or recent-client records yet.
+    weeklyLearningTarget:
+      user.studentProfile?.weeklyLearningTarget ?? 5,
+
+    // These remain empty until their data sources are implemented.
     clientGrowth: [],
     recentClients: [],
   };

@@ -1,3 +1,4 @@
+
 import "server-only";
 import prisma from "@/lib/prisma";
 
@@ -12,12 +13,15 @@ export const CAPABILITIES = {
   SELL: "CAN_SELL",
 } as const;
 
-export type CapabilityKey = (typeof CAPABILITIES)[keyof typeof CAPABILITIES];
+export type CapabilityKey =
+  (typeof CAPABILITIES)[keyof typeof CAPABILITIES];
 
 type UserAuthorization = {
   role: string;
   status: string;
-  teachingProfile: { verificationStatus: string } | null;
+  teachingProfile: {
+    verificationStatus: string;
+  } | null;
 };
 
 async function getAuthorizationUser(
@@ -31,7 +35,9 @@ async function getAuthorizationUser(
       role: true,
       status: true,
       teachingProfile: {
-        select: { verificationStatus: true },
+        select: {
+          verificationStatus: true,
+        },
       },
     },
   });
@@ -71,7 +77,9 @@ export async function hasCapability(
 ): Promise<boolean> {
   const user = await getAuthorizationUser(userId);
 
-  if (!user || user.status !== "Active") return false;
+  if (!user || user.status !== "Active") {
+    return false;
+  }
 
   const isVerifiedTutor =
     user.teachingProfile?.verificationStatus === "Verified";
@@ -79,7 +87,9 @@ export async function hasCapability(
   switch (key) {
     case CAPABILITIES.LEARN:
     case CAPABILITIES.BOOK_TUTORING:
-      return user.role === "LEARNER";
+      // Learning is available to every active account,
+      // independently of its teaching role or verification.
+      return true;
 
     case CAPABILITIES.TEACH:
     case CAPABILITIES.TUTOR:
@@ -94,8 +104,8 @@ export async function hasCapability(
     case CAPABILITIES.CREATE_RESOURCES:
     case CAPABILITIES.PUBLISH:
     case CAPABILITIES.SELL:
-      // These permissions have no equivalent in the current database schema.
-      // Deny by default rather than granting unverified access.
+      // These permissions have no equivalent in the current
+      // database schema. Deny by default.
       return false;
 
     default:
@@ -108,7 +118,9 @@ export async function hasAnyCapability(
   keys: readonly CapabilityKey[],
 ): Promise<boolean> {
   for (const key of keys) {
-    if (await hasCapability(userId, key)) return true;
+    if (await hasCapability(userId, key)) {
+      return true;
+    }
   }
 
   return false;
@@ -150,6 +162,8 @@ export async function canTutor(userId: string): Promise<boolean> {
   return hasCapability(userId, CAPABILITIES.TUTOR);
 }
 
-export async function canReceivePayouts(userId: string): Promise<boolean> {
+export async function canReceivePayouts(
+  userId: string,
+): Promise<boolean> {
   return hasCapability(userId, CAPABILITIES.RECEIVE_PAYOUTS);
 }

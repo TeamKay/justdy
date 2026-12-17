@@ -1,4 +1,3 @@
-
 import Link from "next/link";
 
 import {
@@ -6,19 +5,13 @@ import {
   CalendarDays,
   Clock3,
   GraduationCap,
-  TrendingUp,
+  CheckCircle2,
 } from "lucide-react";
-
-import ClientGrowthChart from "@/app/_components/ClientGrowthChart";
 
 import {
   type DashboardAccount,
   type UpcomingTeacherLesson,
   type CompletedSession,
-  type AdminStats,
-  type ClientGrowthPoint,
-  type LatestPayout,
-  type Person,
   formatDate,
   formatTime,
   SectionHeader,
@@ -29,10 +22,6 @@ type TeacherDashboardProps = {
   account: DashboardAccount;
   upcoming: UpcomingTeacherLesson[];
   completedSessions: CompletedSession[];
-  latestPayout: LatestPayout;
-  adminStats: AdminStats;
-  clientGrowth: ClientGrowthPoint[];
-  recentClients: Person[];
   showWelcome?: boolean;
 };
 
@@ -40,19 +29,8 @@ export default function TeacherDashboard({
   account,
   upcoming,
   completedSessions,
-  adminStats,
-  clientGrowth,
   showWelcome = true,
 }: TeacherDashboardProps) {
-  const latestGrowth = clientGrowth[clientGrowth.length - 1]?.value ?? 0;
-
-  const previousGrowth = clientGrowth[clientGrowth.length - 2]?.value ?? 0;
-
-  const growthPercent =
-    previousGrowth > 0
-      ? Math.round(((latestGrowth - previousGrowth) / previousGrowth) * 100)
-      : null;
-
   return (
     <div className="space-y-5">
       {showWelcome ? (
@@ -63,8 +41,8 @@ export default function TeacherDashboard({
             </h1>
 
             <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-              A focused view of your tutoring business — clients, bookings,
-              sessions, and growth.
+              Manage your teaching schedule, prepare for upcoming lessons, and
+              keep track of your tutoring activity.
             </p>
           </div>
 
@@ -90,60 +68,67 @@ export default function TeacherDashboard({
 
       <section className="grid gap-6 xl:grid-cols-[minmax(0,1.75fr)_minmax(300px,0.7fr)]">
         <section className="rounded-xl border border-border/70 bg-card p-5 sm:p-6">
-          <div className="mb-6 overflow-hidden rounded-2xl border border-border/70 bg-background shadow-sm">
-            <div className="grid grid-cols-2 divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-4">
-              <div className="min-w-0 px-3 py-4 sm:px-6">
-                <p className="text-xs font-medium text-muted-foreground">
-                  New clients this month
-                </p>
+          <SectionHeader
+            eyebrow="Teaching overview"
+            title="Your tutoring activity"
+            description="A summary of your teaching schedule and completed work."
+          />
 
-                <p className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
-                  {latestGrowth}
+          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-border/70 bg-background p-5">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm font-medium text-muted-foreground">
+                  Upcoming lessons
                 </p>
+                <CalendarDays className="h-5 w-5 text-muted-foreground" />
               </div>
 
-              <div className="min-w-0 px-3 py-4 sm:px-6">
-                <p className="text-xs font-medium text-muted-foreground">
-                  Total registered users
-                </p>
+              <p className="mt-3 text-3xl font-semibold tracking-tight text-foreground">
+                {upcoming.length}
+              </p>
 
-                <p className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
-                  {adminStats?.totalUsers ?? 0}
-                </p>
-              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Scheduled teaching sessions
+              </p>
+            </div>
 
-              <div className="min-w-0 px-3 py-4 sm:px-6">
-                <p className="text-xs font-medium text-muted-foreground">
-                  Scheduled tutoring
-                </p>
-
-                <p className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
-                  {adminStats?.scheduledBookings ?? upcoming.length}
-                </p>
-              </div>
-
-              <div className="min-w-0 px-3 py-4 sm:px-6">
-                <p className="text-xs font-medium text-muted-foreground">
+            <div className="rounded-xl border border-border/70 bg-background p-5">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm font-medium text-muted-foreground">
                   Completed sessions
                 </p>
-
-                <p className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
-                  {adminStats?.completedSessions ?? completedSessions.length}
-                </p>
+                <CheckCircle2 className="h-5 w-5 text-muted-foreground" />
               </div>
+
+              <p className="mt-3 text-3xl font-semibold tracking-tight text-foreground">
+                {completedSessions.length}
+              </p>
+
+              <p className="mt-1 text-xs text-muted-foreground">
+                Completed tutoring sessions
+              </p>
             </div>
           </div>
 
-          <div className="mb-2 flex items-center justify-between gap-4">
-            {growthPercent !== null ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-background px-3 py-1.5 text-xs font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                <TrendingUp className="h-3.5 w-3.5" />
-                {growthPercent}% vs previous month
-              </span>
-            ) : null}
-          </div>
+          <div className="mt-6 rounded-xl border border-border/70 bg-background p-4 sm:p-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-sm font-semibold">Grow your teaching activity</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  Keep your availability up to date so learners can find and
+                  book your tutoring services.
+                </p>
+              </div>
 
-          <ClientGrowthChart points={clientGrowth} />
+              <Link
+                href="/educator/availability"
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-sm border border-border px-4 text-sm font-semibold hover:bg-muted"
+              >
+                Manage availability
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          </div>
         </section>
 
         <section className="min-w-0 rounded-xl border border-border/70 bg-card p-4 sm:p-6">

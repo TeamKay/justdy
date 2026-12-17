@@ -26,6 +26,7 @@ import {
   PiggyBank,
   PencilRuler,
   X,
+  Trophy,
   MessagesSquare,
   Megaphone,
 } from "lucide-react";
@@ -65,8 +66,8 @@ export interface NavItem {
 export interface NavigationGroup {
   title: string;
   items: NavItem[];
-  /** Controls visibility using the user's application role, not capability assignments. */
-  access?: "learning" | "teaching";
+  /** Controls visibility using server-verified account capabilities. */
+access?: "learning" | "teaching";
 }
 
 const adminNavigation: NavigationGroup = {
@@ -81,6 +82,11 @@ const adminNavigation: NavigationGroup = {
       title: "Tutoring requests",
       url: "/admin/tutoring-requests",
       icon: GraduationCap,
+    },
+    {
+      title: "Community Challenges",
+      url: "/admin/community-challenges",
+      icon: Trophy,
     },
     {
       title: "Tutoring payments",
@@ -246,9 +252,20 @@ function NavIcon({
   );
 }
 
-type AppSidebarProps = React.ComponentProps<typeof Sidebar>;
+type SidebarCapabilities = {
+  isLearner: boolean;
+  isTeacher: boolean;
+  isAdmin: boolean;
+};
 
-export function AppSidebar({ ...props }: AppSidebarProps) {
+type AppSidebarProps = React.ComponentProps<typeof Sidebar> & {
+  capabilities: SidebarCapabilities;
+};
+
+export function AppSidebar({
+  capabilities,
+  ...props
+}: AppSidebarProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -268,8 +285,9 @@ export function AppSidebar({ ...props }: AppSidebarProps) {
     .trim()
     .toUpperCase();
 
-  const isAdmin = normalizedRole === "ADMIN";
-  const isLearner = normalizedRole === "LEARNER";
+  // Administrator and tutor labels describe the account's role.
+  // Navigation permissions come from server-verified capabilities.
+  const isAdmin = capabilities.isAdmin;
   const isTutor = normalizedRole === "TUTOR";
 
   const mobileRoleLabel = isAdmin
@@ -278,27 +296,28 @@ export function AppSidebar({ ...props }: AppSidebarProps) {
       ? "Tutor"
       : "Learner";
 
+  // Learning navigation is available to every active account.
+  // Teaching navigation requires verified teaching capability.
   const visibleUserNavigation = React.useMemo<NavigationGroup[]>(
     () =>
       userNavigation.filter((group) => {
         if (group.access === "learning") {
-          return isLearner || isTutor;
+          return capabilities.isLearner;
         }
 
         if (group.access === "teaching") {
-          return isTutor;
+          return capabilities.isTeacher;
         }
 
         return true;
       }),
-    [isLearner, isTutor],
+    [capabilities.isLearner, capabilities.isTeacher],
   );
 
+  // Administrators retain their administration section while
+  // also receiving the learning and (when verified) teaching sections.
   const visibleNavigation: NavigationGroup[] = isAdmin
-    ? [
-        adminNavigation,
-        ...userNavigation.filter((group) => group.title === "Creator"),
-      ]
+    ? [adminNavigation, ...visibleUserNavigation]
     : visibleUserNavigation;
 
   const userInitials =

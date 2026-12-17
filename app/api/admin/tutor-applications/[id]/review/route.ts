@@ -244,19 +244,20 @@ export async function POST(
       );
     }
 
-    if (
-      applicant.role !== "LEARNER" ||
-      applicant.status !== "Active" ||
-      applicant.teachingProfile
-    ) {
-      return NextResponse.json(
-        {
-          error:
-            "The applicant must have an active learner account without an existing teaching profile.",
-        },
-        { status: 409 },
-      );
-    }
+   if (
+  (applicant.role !== "LEARNER" &&
+    applicant.role !== "ADMIN") ||
+  applicant.status !== "Active" ||
+  applicant.teachingProfile
+) {
+  return NextResponse.json(
+    {
+      error:
+        "The applicant must have an active learner or administrator account without an existing teaching profile.",
+    },
+    { status: 409 },
+  );
+}
 
     // Existing accounts must already have verified their email.
     // Newly created guest accounts will receive verification instructions.
@@ -290,12 +291,14 @@ export async function POST(
         throw new Error("APPLICATION_ALREADY_REVIEWED");
       }
 
-      await tx.user.update({
-        where: { id: applicant.id },
-        data: {
-          role: "TUTOR",
-        },
-      });
+    await tx.user.update({
+  where: { id: applicant.id },
+  data: {
+    // Preserve administrator privileges when an administrator
+    // is approved for teaching.
+    role: applicant.role === "ADMIN" ? "ADMIN" : "TUTOR",
+  },
+});
 
       await tx.teachingProfile.create({
         data: {
@@ -367,7 +370,7 @@ export async function POST(
       setupEmailWarning,
       message: createdAccount
         ? "Tutor application approved and account created."
-        : "Tutor application approved and existing learner account promoted.",
+       : "Tutor application approved and teaching profile created.",
     });
   } catch (error) {
     if (

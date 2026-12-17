@@ -9,13 +9,21 @@ const { prismaMock, viewerMock, accessMock } = vi.hoisted(() => ({
     socialBlock: {
       findFirst: vi.fn(),
     },
-    socialFollow: {
-      findUnique: vi.fn(),
-      findMany: vi.fn(),
-    },
+    socialQuestion: {
+  findMany: vi.fn(),
+},
+socialAnswer: {
+  findMany: vi.fn(),
+},
+   socialFollow: {
+    findUnique: vi.fn(),
+    findMany: vi.fn(),
+    count: vi.fn(),
+  },
     socialPost: {
-      findMany: vi.fn(),
-    },
+  findMany: vi.fn(),
+  count: vi.fn(),
+},
   },
   viewerMock: {
     getSocialFeedViewer: vi.fn(),
@@ -91,9 +99,13 @@ describe("social profile access", () => {
     viewerMock.getSocialFeedViewer.mockResolvedValue(guestViewer);
     prismaMock.socialProfile.findFirst.mockResolvedValue(publicProfile);
     prismaMock.socialBlock.findFirst.mockResolvedValue(null);
-    prismaMock.socialFollow.findUnique.mockResolvedValue(null);
-    prismaMock.socialFollow.findMany.mockResolvedValue([]);
-    prismaMock.socialPost.findMany.mockResolvedValue([]);
+   prismaMock.socialFollow.findUnique.mockResolvedValue(null);
+prismaMock.socialFollow.findMany.mockResolvedValue([]);
+prismaMock.socialFollow.count.mockResolvedValue(0);
+   prismaMock.socialPost.findMany.mockResolvedValue([]);
+prismaMock.socialPost.count.mockResolvedValue(0);
+prismaMock.socialQuestion.findMany.mockResolvedValue([]);
+prismaMock.socialAnswer.findMany.mockResolvedValue([]);
 
     accessMock.visibleSocialPostWhere.mockReturnValue({
       visibleToViewer: true,
@@ -136,12 +148,7 @@ describe("social profile access", () => {
     expect(accessMock.visibleSocialPostWhere).not.toHaveBeenCalled();
   });
 
-  it("allows a guest to see profile details regardless of the legacy privacy flag", async () => {
-    prismaMock.socialProfile.findFirst.mockResolvedValue({
-      ...publicProfile,
-      isPrivate: true,
-    });
-
+  it("allows a guest to view public profile details", async () => {
     const result = await getSocialProfilePageData("author");
 
     expect(result?.canViewProfileDetails).toBe(true);
@@ -164,12 +171,9 @@ describe("social profile access", () => {
     expect(accessMock.visibleSocialPostWhere).not.toHaveBeenCalled();
   });
 
-  it("allows a pending follower to see profile details while preserving pending follow status", async () => {
+  it("allows a pending follower to view profile details while preserving pending follow status", async () => {
     viewerMock.getSocialFeedViewer.mockResolvedValue(eligibleViewer);
-    prismaMock.socialProfile.findFirst.mockResolvedValue({
-      ...publicProfile,
-      isPrivate: true,
-    });
+
     prismaMock.socialFollow.findUnique.mockResolvedValue({
       status: "PENDING",
     });
@@ -202,12 +206,9 @@ describe("social profile access", () => {
     );
   });
 
-  it("allows an accepted follower to view permitted private-profile posts", async () => {
+  it("allows an accepted follower to view permitted followers-only posts", async () => {
     viewerMock.getSocialFeedViewer.mockResolvedValue(eligibleViewer);
-    prismaMock.socialProfile.findFirst.mockResolvedValue({
-      ...publicProfile,
-      isPrivate: true,
-    });
+
     prismaMock.socialFollow.findUnique.mockResolvedValue({
       status: "ACCEPTED",
     });

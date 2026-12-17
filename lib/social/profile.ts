@@ -167,6 +167,108 @@ async function getProfilePosts(
   };
 }
 
+async function getProfileQuestions(
+  userId: string,
+  viewerId: string,
+  canParticipate: boolean,
+) {
+  const visibilityWhere = canParticipate
+    ? visibleSocialPostWhere(viewerId)
+    : publicSocialPostWhere;
+
+  return prisma.socialQuestion.findMany({
+    where: {
+      post: {
+        is: {
+          AND: [
+            visibilityWhere,
+            { authorId: userId },
+          ],
+        },
+      },
+    },
+    orderBy: [
+      { createdAt: "desc" },
+      { id: "desc" },
+    ],
+    take: 20,
+    select: {
+      id: true,
+      category: true,
+      status: true,
+      createdAt: true,
+      acceptedAnswerId: true,
+      post: {
+        select: {
+          id: true,
+          content: true,
+          createdAt: true,
+          publishedAt: true,
+        },
+      },
+      _count: {
+        select: {
+          answers: {
+            where: { status: "VISIBLE" },
+          },
+        },
+      },
+    },
+  });
+}
+
+async function getProfileAnswers(
+  userId: string,
+  viewerId: string,
+  canParticipate: boolean,
+) {
+  const visibilityWhere = canParticipate
+    ? visibleSocialPostWhere(viewerId)
+    : publicSocialPostWhere;
+
+  return prisma.socialAnswer.findMany({
+    where: {
+      authorId: userId,
+      status: "VISIBLE",
+      question: {
+        is: {
+          post: {
+            is: {
+              AND: [visibilityWhere],
+            },
+          },
+        },
+      },
+    },
+    orderBy: [
+      { createdAt: "desc" },
+      { id: "desc" },
+    ],
+    take: 20,
+    select: {
+      id: true,
+      content: true,
+      createdAt: true,
+      acceptedFor: {
+        select: { id: true },
+      },
+      question: {
+        select: {
+          id: true,
+          category: true,
+          status: true,
+          post: {
+            select: {
+              id: true,
+              content: true,
+            },
+          },
+        },
+      },
+    },
+  });
+}
+
 export async function getSocialProfilePageData(username: string) {
   const normalizedUsername = username.trim().replace(/^@/, "");
 
@@ -255,21 +357,29 @@ export async function getSocialProfilePageData(username: string) {
     ? visibleSocialPostWhere(viewer.id)
     : publicSocialPostWhere;
 
-  const [postResult, followersCount, followingCount, postsCount] =
-    await Promise.all([
-      getProfilePosts(profile.userId, viewer.id, viewer.canParticipate),
-      prisma.socialFollow.count({
-        where: { followingId: profile.userId, status: "ACCEPTED" },
-      }),
-      prisma.socialFollow.count({
-        where: { followerId: profile.userId, status: "ACCEPTED" },
-      }),
-      prisma.socialPost.count({
-        where: {
-          AND: [visibilityWhere, { authorId: profile.userId }],
-        },
-      }),
-    ]);
+  const [
+    postResult,
+    questions,
+    answers,
+    followersCount,
+    followingCount,
+    postsCount,
+  ] = await Promise.all([
+    getProfilePosts(profile.userId, viewer.id, viewer.canParticipate),
+    getProfileQuestions(profile.userId, viewer.id, viewer.canParticipate),
+    getProfileAnswers(profile.userId, viewer.id, viewer.canParticipate),
+    prisma.socialFollow.count({
+      where: { followingId: profile.userId, status: "ACCEPTED" },
+    }),
+    prisma.socialFollow.count({
+      where: { followerId: profile.userId, status: "ACCEPTED" },
+    }),
+    prisma.socialPost.count({
+      where: {
+        AND: [visibilityWhere, { authorId: profile.userId }],
+      },
+    }),
+  ]);
 
   // Only the profile owner can retrieve incoming follow requests.
   const incomingRequests =
@@ -335,6 +445,8 @@ export async function getSocialProfilePageData(username: string) {
     canUnfollow:
       viewer.canParticipate && followStatus === "ACCEPTED",
     posts: postResult.posts,
+    questions,
+    answers,
     hasMorePosts: postResult.hasMore,
     nextPostCursor: postResult.nextCursor,
     incomingRequests,

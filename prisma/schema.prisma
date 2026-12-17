@@ -454,6 +454,7 @@ model Booking {
   tutoringSession   TutoringSession?
   reminders         TutoringReminder[]
   tutorReview       TutorReview?
+  refunds TutoringRefund[]
   onboardingSession TutoringOnboardingSession?
   creditRedemption  SessionCreditRedemption?
 
@@ -1136,7 +1137,7 @@ model SocialProfile {
   username           String              @unique
   displayName        String
   bio                String?             @db.Text
-  isPrivate          Boolean             @default(true)
+  isPrivate          Boolean             @default(false)
   ageBand            SocialAgeBand       @default(UNKNOWN)
   ageAssuranceStatus AgeAssuranceStatus  @default(UNVERIFIED)
   ageVerifiedAt      DateTime?
@@ -2433,4 +2434,32 @@ model SocialStoryView {
   @@index([viewerId, viewedAt])
   @@index([storyId, viewedAt])
   @@map("social_story_view")
+}
+
+enum TutoringRefundStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REQUIRES_RECONCILIATION
+}
+
+model TutoringRefund {
+  id               String               @id @default(cuid())
+  bookingId        String
+  stripeRefundId   String?              @unique
+  paymentIntentId  String
+  amount           Int
+  currency         String
+  status           TutoringRefundStatus @default(PENDING)
+  idempotencyKey   String               @unique
+  processedBy      String
+  failureReason    String?              @db.Text
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  completedAt      DateTime?
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  @@index([bookingId, status])
+  @@index([paymentIntentId, status])
 }

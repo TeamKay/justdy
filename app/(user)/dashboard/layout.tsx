@@ -6,9 +6,15 @@ import { Suspense } from "react";
 
 import { auth } from "@/lib/auth";
 import {
+  CAPABILITIES,
+  hasCapability,
+} from "@/lib/auth/capabilities";
+
+import {
   SidebarInset,
   SidebarProvider,
 } from "@/app/_components/ui/sidebar";
+
 import { SidebarReopenTrigger } from "@/app/_components/sidebar/SidebarReopenTrigger";
 import { AppSidebar } from "@/app/_components/sidebar/dashboard-sidebar";
 
@@ -32,6 +38,34 @@ export default async function DashboardLayout({
     redirect("/auth?mode=signin");
   }
 
+  // Resolve permissions on the server.
+  // Do not rely on client-side role checks for teaching access.
+  const [isLearner, isTeacher] = await Promise.all([
+    hasCapability(session.user.id, CAPABILITIES.LEARN),
+    hasCapability(session.user.id, CAPABILITIES.TEACH),
+  ]);
+
+  // Administrator status is a separate privilege.
+  // An inactive account must not receive administrator navigation.
+  const normalizedRole = String(
+    (session.user as { role?: unknown }).role ?? "",
+  )
+    .trim()
+    .toUpperCase();
+
+  const isAdmin = normalizedRole === "ADMIN" && isLearner;
+
+  // Inactive accounts cannot access dashboard capabilities.
+  if (!isLearner) {
+    redirect("/auth?mode=signin");
+  }
+
+  const sidebarCapabilities = {
+    isLearner,
+    isTeacher,
+    isAdmin,
+  };
+
   return (
     <SidebarProvider
       defaultOpen={true}
@@ -42,7 +76,7 @@ export default async function DashboardLayout({
       "
     >
       <Suspense fallback={null}>
-        <AppSidebar />
+        <AppSidebar capabilities={sidebarCapabilities} />
       </Suspense>
 
       <SidebarInset

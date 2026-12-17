@@ -4,11 +4,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Globe, MessageCircle } from "lucide-react";
 import type { Metadata } from "next";
+import type { CSSProperties } from "react";
 import { getPublicSocialPostMetadata } from "@/lib/social/post-metadata";
 import SocialPostBookmark from "@/app/_components/community/SocialPostBookmark";
 import SocialPostReactions from "@/app/_components/community/SocialPostReactions";
 import SocialPostVideoPlayer from "@/app/_components/community/SocialPostVideoPlayer";
 import SocialPostComments from "@/app/_components/community/SocialPostComments";
+import SocialQuestionThread from "@/app/_components/community/SocialQuestionThread";
 import SocialPostShare from "@/app/_components/community/SocialPostShare";
 import { getSocialPostById } from "@/lib/social/post-detail";
 import { getSocialPostText } from "@/lib/social/rich-text";
@@ -60,6 +62,7 @@ function formatRelativeTime(date: Date | string) {
   const years = Math.floor(seconds / 31536000);
   return `${years} year${years === 1 ? "" : "s"} ago`;
 }
+
 
 function getInitials(name: string) {
   return (
@@ -171,29 +174,21 @@ export default async function SocialPostDetailPage({
 
   return (
     <div
-      className="relative isolate left-1/2 min-h-[calc(100dvh-64px)] w-screen -translate-x-1/2 overflow-hidden bg-[#20242b] bg-cover bg-center bg-fixed bg-no-repeat px-3 py-5 sm:px-5 sm:py-7"
-      style={{
-        backgroundImage:
-          "linear-gradient(rgba(13, 18, 25, 0.38), rgba(13, 18, 25, 0.48)), url('/images/justdy-chalkboard-background.webp')",
-      }}
+      className="relative isolate left-1/2 min-h-[calc(100dvh-64px)] w-screen -translate-x-1/2 overflow-hidden bg-[#000000] bg-cover bg-center bg-fixed bg-no-repeat px-3 py-5 sm:px-5 sm:py-7"
+     
     >
-      <div className="relative z-10 mx-auto max-w-3xl space-y-5">
+      <div className="relative z-10 mx-auto h-[calc(100dvh-104px)] max-h-[calc(100dvh-104px)] max-w-3xl space-y-5 overflow-y-auto overscroll-contain scroll-smooth px-1 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:h-[calc(100dvh-120px)] sm:max-h-[calc(100dvh-120px)]">
       <Link
         href="/"
-        className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-transparent px-3 py-2 text-sm font-semibold text-[#D5DDE0] transition hover:border-[#8AD7C5]/40 hover:text-[#8AD7C5]"
+        className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-transparent px-3 py-2 text-sm font-semibold text-[#D5DDE0] transition hover:border-[#8AD7C5]/40 hover:text-[#8A6417]"
       >
         <ArrowLeft className="h-4 w-4" />
-        Back to community
+        Back to feed
       </Link>
 
       <article
-        className="group relative isolate overflow-hidden rounded-lg border border-white/[0.14] bg-[#111923]/90 text-[#F1F0EC] shadow-[0_14px_38px_rgba(0,0,0,0.34)] ring-1 ring-white/[0.035] backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:border-[#8AD7C5]/30 hover:shadow-[0_18px_46px_rgba(0,0,0,0.42)]"
-        style={{
-          backgroundImage:
-            "linear-gradient(rgba(13, 18, 25, 0.48), rgba(13, 18, 25, 0.56)), url('/images/justdy-chalkboard-background.webp')",
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-        }}
+        className="group relative isolate overflow-hidden border border-[#D8C57E]/70 text-[#292719] transition-transform duration-300 hover:-translate-y-0.5"
+      
       >
         <div className="relative p-4 sm:p-5 lg:p-6">
          <div className="flex items-center gap-3">
@@ -213,7 +208,7 @@ export default async function SocialPostDetailPage({
           className="h-12 w-12 rounded-full object-cover"
         />
       ) : (
-        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#147D72]/10 text-sm font-bold text-[#147D72]">
+        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#292719]/10 text-sm font-bold text-[#8A6417]">
           {getInitials(authorName)}
         </div>
       )}
@@ -228,7 +223,7 @@ export default async function SocialPostDetailPage({
       className="h-12 w-12 rounded-full object-cover"
     />
   ) : (
-    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#147D72]/10 text-sm font-bold text-[#147D72]">
+    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#292719]/10 text-sm font-bold text-[#8A6417]">
       {getInitials(authorName)}
     </div>
   )}
@@ -237,17 +232,17 @@ export default async function SocialPostDetailPage({
     {post.author.username ? (
       <Link
         href={`/profile/${encodeURIComponent(post.author.username)}`}
-        className="block truncate text-sm font-bold text-[#F1F0EC] transition hover:text-[#8AD7C5]"
+        className="block truncate text-sm font-bold text-[#292719] transition hover:text-[#8A6417]"
       >
         {authorName}
       </Link>
     ) : (
-      <p className="truncate text-sm font-bold text-[#F1F0EC]">
+      <p className="truncate text-sm font-bold text-[#292719]">
         {authorName}
       </p>
     )}
 
-    <div className="mt-1 flex items-center gap-2 text-xs text-[#C4C7CC]">
+    <div className="mt-1 flex items-center gap-2 text-xs text-[#625A3C]">
       <time
         dateTime={(post.publishedAt ?? post.createdAt).toISOString()}
         title={formatPostDate(post.publishedAt ?? post.createdAt)}
@@ -259,7 +254,7 @@ export default async function SocialPostDetailPage({
         <>
           <span aria-hidden="true">·</span>
           <Globe
-            className="h-3.5 w-3.5 text-[#8AD7C5]"
+            className="h-3.5 w-3.5 text-[#8A6417]"
             aria-label="Public post"
           />
         </>
@@ -269,7 +264,7 @@ export default async function SocialPostDetailPage({
 </div>
 
           {postText.trim() && (
-            <div className="mt-5 whitespace-pre-wrap break-words text-sm leading-8 text-[#F1F0EC]">
+            <div className="mt-5 whitespace-pre-wrap break-words text-[18px] font-semibold leading-8 tracking-tight text-[#292719] [font-family:Comic_Sans_MS,Segoe_Print,Bradley_Hand,cursive] sm:text-[20px]">
               {postText}
             </div>
           )}
@@ -279,7 +274,7 @@ export default async function SocialPostDetailPage({
               {post.media.map((media) => (
                 <div
                   key={media.id}
-                  className="overflow-hidden rounded-xl border border-white/[0.10] bg-[#080E15] shadow-[0_5px_18px_rgba(0,0,0,0.22)]"
+                  className="overflow-hidden rounded-lg border border-[#8A6417]/20 bg-[#FFF8DE] shadow-[0_4px_12px_rgba(41,39,25,0.14)]"
                 >
                   {media.type === "VIDEO" ? (
                    <SocialPostVideoPlayer
@@ -305,77 +300,70 @@ export default async function SocialPostDetailPage({
           )}
 
           {!postText.trim() && post.media.length === 0 && (
-            <p className="mt-5 text-sm text-[#C4C7CC]">
+            <p className="mt-5 text-sm italic text-[#625A3C]">
               This post has no text or attached media.
             </p>
           )}
         </div>
-<div className="grid w-full grid-cols-[auto_auto_auto_minmax(0,1fr)] grid-rows-[auto_auto] items-center gap-x-1 gap-y-0 border-t border-white/[0.09] bg-gradient-to-r from-[#0B141D]/95 via-[#101B25]/95 to-[#0B141D]/95 px-3 py-2.5 text-[#F1F0EC] shadow-[inset_0_1px_0_rgba(255,255,255,0.025)] sm:px-5">
-  {/* Reactions */}
-  <div className="col-start-1 row-start-1">
-    <SocialPostReactions
-      postId={post.id}
-      reactionCount={post.reactionCount}
-      viewerReaction={post.viewerReaction}
-      isAuthenticated={viewer.isAuthenticated}
-      canParticipate={viewer.canParticipate}
-    />
-  </div>
+<div
+          className="grid w-full grid-cols-[auto_auto_auto_auto_minmax(0,1fr)] grid-rows-[auto_auto] items-center gap-x-1 gap-y-0 border-t border-[#8A6417]/25 bg-[#EEDB91]/80 px-3 py-2.5 text-[#292719] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] [&_button]:!text-[#292719] [&_button_svg]:!text-[#292719] [&_span]:!text-[#292719] sm:px-5"
+         
+        >
+          <div className="col-start-1 row-start-1 flex min-w-0 items-center [&_button]:!text-[#292719] [&_button_svg]:!text-[#292719] [&_span]:!text-[#292719]">
+            <SocialPostReactions
+              postId={post.id}
+              reactionCount={post.reactionCount}
+              viewerReaction={post.viewerReaction}
+              isAuthenticated={viewer.isAuthenticated}
+              canParticipate={viewer.canParticipate}
+            />
+          </div>
 
-  {/* Comments */}
-  <SocialPostComments
-    postId={post.id}
-    postAuthorId={post.author.id}
-    currentUserId={viewer.id}
-    commentCount={post.commentCount}
-    commentsEnabled={post.commentsEnabled}
-    isAuthenticated={viewer.isAuthenticated}
-    canParticipate={viewer.canParticipate}
-  />
+          <SocialPostComments
+            postId={post.id}
+            postAuthorId={post.author.id}
+            currentUserId={viewer.id}
+            commentCount={post.commentCount}
+            commentsEnabled={post.commentsEnabled}
+            isAuthenticated={viewer.isAuthenticated}
+            canParticipate={viewer.canParticipate}
+          />
 
-  {/* Shares */}
-  <div className="col-start-3 row-start-1">
-    <SocialPostShare
-      postId={post.id}
-      initialShareCount={post.shareCount ?? 0}
-      isAuthenticated={viewer.isAuthenticated}
-      canParticipate={viewer.canParticipate}
-    />
-  </div>
+          <div className="col-start-3 row-start-1 flex items-center [&_button]:!text-[#292719] [&_button_svg]:!text-[#292719] [&_span]:!text-[#292719]">
+            <SocialPostShare
+              postId={post.id}
+              initialShareCount={post.shareCount ?? 0}
+              isAuthenticated={viewer.isAuthenticated}
+              canParticipate={viewer.canParticipate}
+            />
+          </div>
 
-  {/* Report and bookmark */}
-  <div className="col-start-4 row-start-1 flex items-center justify-end gap-1">
-    {viewer.id !== post.author.id && (
-      <SocialReportButton
-        targetType="POST"
-        targetId={post.id}
-        isAuthenticated={viewer.isAuthenticated}
-        canParticipate={viewer.canParticipate}
-      />
-    )}
+          <div className="col-start-4 row-start-1 flex items-center [&_button]:!text-[#292719] [&_button_svg]:!text-[#292719]">
+            {viewer.id !== post.author.id && (
+              <SocialReportButton
+                targetType="POST"
+                targetId={post.id}
+                isAuthenticated={viewer.isAuthenticated}
+                canParticipate={viewer.canParticipate}
+              />
+            )}
+            <SocialPostBookmark
+              postId={post.id}
+              isBookmarked={post.isBookmarked}
+              isAuthenticated={viewer.isAuthenticated}
+              canParticipate={viewer.canParticipate}
+            />
+          </div>
 
-    <SocialPostBookmark
-      postId={post.id}
-      isBookmarked={post.isBookmarked}
-      isAuthenticated={viewer.isAuthenticated}
-      canParticipate={viewer.canParticipate}
-    />
-  </div>
-</div>
-      </article>
-
-      <section className="rounded-2xl border border-white/[0.12] bg-gradient-to-br from-[#1C2731]/95 via-[#141E28]/95 to-[#0D151E]/95 p-5 shadow-[0_10px_35px_rgba(0,0,0,0.32),inset_0_1px_0_rgba(255,255,255,0.045)] backdrop-blur-xl">
-        <div className="flex items-center gap-3">
-          <MessageCircle className="h-5 w-5 text-[#8AD7C5]" />
-          <h2 className="text-base font-bold text-[#F1F0EC]">
-            Join the conversation
-          </h2>
+          {post.postType === "QUESTION" && (
+            <SocialQuestionThread
+              postId={post.id}
+              isAuthenticated={viewer.isAuthenticated}
+              canParticipate={viewer.canParticipate}
+            />
+          )}
         </div>
-
-        <p className="mt-2 text-sm leading-6 text-[#C4C7CC]">
-          Share your thoughts, ask questions and learn from other members.
-        </p>
-      </section>
+      </article>
       </div>
     </div>
   );

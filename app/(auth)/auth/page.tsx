@@ -12,148 +12,95 @@ import { SignupPage } from "@/app/_components/Signup";
 
 type AuthMode = "signin" | "signup";
 
+// Scrambled/notched cut-out polygon silhouette
+const SCRAMBLED_NOTE_CLIP =
+  "polygon(0% 3%, 7% 0%, 16% 2.5%, 27% 0%, 39% 2%, 50% 0.5%, 62% 2.5%, 74% 0%, 86% 2%, 94% 0.5%, 100% 3.5%, 98.5% 15%, 100% 29%, 98% 44%, 100% 60%, 98.5% 75%, 100% 89%, 98% 97%, 88% 100%, 76% 97.5%, 63% 100%, 51% 98%, 38% 100%, 25% 97.5%, 12% 100%, 2% 97.5%, 0% 85%, 1.8% 69%, 0% 53%, 1.5% 36%, 0% 19%)";
+
+const SCRAMBLED_BACK_CLIP =
+  "polygon(1% 2%, 12% 0%, 24% 3%, 36% 0.5%, 49% 2.5%, 61% 0%, 75% 2.5%, 88% 0.5%, 99% 2.5%, 98% 18%, 100% 34%, 98% 51%, 100% 68%, 98% 84%, 99% 98%, 85% 100%, 71% 97.5%, 56% 100%, 42% 98%, 27% 100%, 13% 97.5%, 1% 98.5%, 2% 81%, 0% 62%, 2% 43%, 0% 24%)";
+
 function AuthContent() {
   const searchParams = useSearchParams();
 
-  const initialMode =
+  const initialMode: AuthMode =
     searchParams.get("mode") === "signup" ? "signup" : "signin";
 
   const [mode, setMode] = useState<AuthMode>(initialMode);
+  const isSignup = mode === "signup";
 
   return (
-    <main className="min-h-screen">
-      <div className="grid min-h-screen lg:grid-cols-2">
+    <main className="relative flex min-h-screen flex-col items-center justify-center overflow-x-hidden bg-black px-7 py-12 text-[#3B3024] sm:px-8">
+      {/* Pure black background */}
 
-        {/* =========================================================
-            LEFT — CHALKBOARD BACKGROUND
-        ========================================================== */}
+      {/* Centered Scrambled Cut-Out Sticky Note */}
+      <div className="relative z-10 w-full max-w-110">
+        {/* Scrambled cut-out backing sheet */}
+        <div
+          className="pointer-events-none absolute -inset-1.5 -z-10 translate-x-1.5 translate-y-2 rotate-[2.4deg] bg-[#F2C382]/90 drop-shadow-[0_14px_24px_rgba(0,0,0,0.48)] sm:translate-x-2.5 sm:translate-y-2.5"
+          style={{ clipPath: SCRAMBLED_BACK_CLIP }}
+          aria-hidden="true"
+        />
 
-        <section
-          className="relative isolate hidden min-h-screen overflow-hidden bg-[#20242b] lg:block"
+        {/* Main Unlined Sticky Note */}
+        <div
+          className="relative px-5 pb-7 pt-8 text-[#3B3024] drop-shadow-[0_22px_38px_rgba(0,0,0,0.58)] transition-all duration-300 sm:px-8 sm:pb-8 sm:pt-9"
           style={{
+            clipPath: SCRAMBLED_NOTE_CLIP,
+            backgroundColor: isSignup ? "#F4FBF8" : "#FBF0D9",
             backgroundImage: `
-              linear-gradient(
-                rgba(13, 18, 25, 0.38),
-                rgba(13, 18, 25, 0.48)
-              ),
-              url('/images/justdy-chalkboard-background.webp')
+              radial-gradient(rgba(59, 48, 36, 0.04) 1px, transparent 0),
+              linear-gradient(to bottom, rgba(255, 255, 255, 0.55), rgba(217, 169, 106, 0.14))
             `,
-            backgroundSize: "cover",
-            backgroundPosition: "center",
-            backgroundRepeat: "no-repeat",
+            backgroundSize: "16px 16px, 100% 100%",
           }}
         >
-          {/* Content */}
-          <div className="relative z-10 flex min-h-screen w-full flex-col justify-between p-10 xl:p-14">
+          {/* Top adhesive strip */}
+          <div
+            className="pointer-events-none mb-4 -mt-3 -mx-5 h-3 border-b border-[#D8B98A]/60 bg-[#EED6A4]/75 sm:-mx-8"
+            aria-hidden="true"
+          />
 
-            {/* Logo */}
+          {/* Top Brand */}
+          <div className="relative z-10 mb-5 flex flex-col items-center pb-3 text-center">
             <Link
               href="/"
-              className="inline-flex w-fit items-center gap-0 transition-opacity hover:opacity-80"
+              className="group inline-flex items-center gap-2 rounded-md px-2 py-1 transition hover:scale-[1.02]"
             >
-              <div className="flex h-12 w-12 items-center justify-center overflow-hidden">
+              <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-sm">
                 <Image
                   src={LogoImg}
                   alt="Justdy"
-                  width={40}
-                  height={40}
+                  width={36}
+                  height={36}
                   priority
+                  className="h-full w-full object-contain"
                 />
               </div>
 
-              <span className="text-lg font-semibold tracking-tight text-white">
+              <span className="text-xl font-black tracking-tight text-[#3B3024]">
                 Justdy
               </span>
             </Link>
-
-            {/* Main message */}
-            <div className="max-w-xl pb-10">
-
-              <div className="mb-5 inline-flex items-center rounded-md border border-[#E6A52C]/30 bg-white/10 px-3 py-1.5 text-xs font-medium text-[#F4BC5B] backdrop-blur">
-                Live Math Tutoring
-              </div>
-
-              <h1 className="max-w-2xl font-chalkduster text-[2.75rem] font-bold leading-[1.12] tracking-tight text-white sm:text-6xl lg:text-[3.5rem]">
-                Build confidence
-
-                <span className="relative mt-1 block text-[#E6A52C]">
-                  through expert guidance.
-
-                  <svg
-                    className="absolute -bottom-3 left-1/2 w-52 -translate-x-1/2 sm:w-104 lg:left-0 lg:translate-x-0"
-                    viewBox="0 0 260 17"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M3 12C64 2 176 2 256 10"
-                      stroke="#E6A52C"
-                      strokeWidth="5"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                </span>
-              </h1>
-
-              <p className="mt-6 max-w-lg text-base leading-7 text-white/75 xl:text-[15px]">
-                Get live, personalized help from a tutor and work through
-                difficult math problems in a supportive learning environment.
-              </p>
-
-              {/* Small visual */}
-              <div className="mt-10 flex items-center gap-3">
-                <div className="h-px w-12 bg-[#E6A52C]/70" />
-
-                <span className="text-xs font-medium uppercase tracking-[0.2em] text-white/65">
-                  Learn · Solve · Grow
-                </span>
-
-                <div className="h-px w-12 bg-[#E6A52C]/70" />
-              </div>
-            </div>
-
-            {/* Bottom */}
-            <div className="flex items-center justify-between text-xs text-white/60">
-              <span>© {new Date().getFullYear()} Justdy</span>
-              <span>Learn with confidence.</span>
-            </div>
-          </div>
-        </section>
-
-        {/* =========================================================
-            RIGHT — AUTH PANEL
-        ========================================================== */}
-
-        <section className="relative flex min-h-screen w-full flex-col bg-white lg:min-h-screen">
-
-          {/* Top navigation */}
-          <div className="relative z-10 flex items-center justify-between px-5 py-4 sm:px-10 sm:py-6">
           </div>
 
-          {/* Form area */}
-          <div className="relative z-10 flex flex-1 items-center justify-center px-5 py-4 sm:px-10 sm:py-10">
-            <div className="w-full max-w-115">
-
-              {/* AUTH FORM */}
-              {mode === "signin" ? (
-                <SigninPage
-                  onSwitchToSignup={() => setMode("signup")}
-                />
-              ) : (
-                <SignupPage
-                  onSwitchToSignin={() => setMode("signin")}
-                />
-              )}
-
-              {/* Security */}
-              <p className="mt-8 text-center text-[10px] leading-5 text-[#8B7965]">
-                Your information is securely encrypted and protected.
-              </p>
-
-            </div>
+          {/* AUTH FORM */}
+          <div className="relative z-10">
+            {!isSignup ? (
+              <SigninPage onSwitchToSignup={() => setMode("signup")} />
+            ) : (
+              <SignupPage onSwitchToSignin={() => setMode("signin")} />
+            )}
           </div>
-        </section>
 
+          {/* Footer */}
+          <div className="relative z-10 mt-6 pt-3 text-center text-[11px] leading-5 text-[#6B5A47]">
+            <p>Your information is securely encrypted and protected.</p>
+
+            <p className="mt-0.5 text-[10px] text-[#85725C]">
+              © {new Date().getFullYear()} Justdy · Learn with confidence.
+            </p>
+          </div>
+        </div>
       </div>
     </main>
   );
@@ -163,9 +110,9 @@ export default function AuthPage() {
   return (
     <Suspense
       fallback={
-        <main className="flex min-h-screen items-center justify-center text-[#173B2F]">
-          <div className="text-sm text-[#52645A]">
-            Loading...
+        <main className="flex min-h-screen items-center justify-center bg-black px-7 text-white">
+          <div className="rounded-md border border-[#E7CFA8] bg-[#FBF0D9] px-5 py-3 text-sm font-semibold text-[#3B3024] shadow-lg">
+            Loading note...
           </div>
         </main>
       }

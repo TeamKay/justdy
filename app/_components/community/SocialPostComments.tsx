@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { MessageCircle, Send, Trash2, CornerDownRight } from "lucide-react";
 import SocialReportButton from "@/app/_components/community/SocialReportButton";
 import { toast } from "sonner";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -30,6 +30,8 @@ type SocialPostCommentsProps = {
   commentsEnabled: boolean;
   isAuthenticated: boolean;
   canParticipate: boolean;
+  isOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
 export default function SocialPostComments({
@@ -40,20 +42,47 @@ export default function SocialPostComments({
   commentsEnabled,
   isAuthenticated,
   canParticipate,
+  isOpen,
+  onOpenChange,
 }: SocialPostCommentsProps) {
   const router = useRouter();
+  const panelRootRef = useRef<HTMLDivElement | null>(null);
 
-  const [expanded, setExpanded] = useState(false);
+  const [localExpanded, setLocalExpanded] = useState(false);
+  const expanded = isOpen ?? localExpanded;
+
+  // Close the discussion when the user clicks anywhere outside its trigger
+  // and panel, matching the feed's delete dialog and reaction popover.
+  useEffect(() => {
+    if (!expanded) return;
+
+    function handleOutsidePointerDown(event: PointerEvent) {
+      const target = event.target;
+
+      if (
+        target instanceof Node &&
+        !panelRootRef.current?.contains(target)
+      ) {
+        if (onOpenChange) {
+          onOpenChange(false);
+        } else {
+          setLocalExpanded(false);
+        }
+      }
+    }
+
+    document.addEventListener("pointerdown", handleOutsidePointerDown);
+    return () =>
+      document.removeEventListener("pointerdown", handleOutsidePointerDown);
+  }, [expanded, onOpenChange]);
+
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [content, setContent] = useState("");
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
-
-  const backgroundImage =
-  "linear-gradient(rgba(13, 18, 25, 0.48), rgba(13, 18, 25, 0.56)), url('/images/justdy-chalkboard-background.webp')";
-
+  
   async function loadComments() {
     setLoading(true);
 
@@ -76,7 +105,12 @@ export default function SocialPostComments({
 
   async function toggleComments() {
     const nextExpanded = !expanded;
-    setExpanded(nextExpanded);
+
+    if (onOpenChange) {
+      onOpenChange(nextExpanded);
+    } else {
+      setLocalExpanded(nextExpanded);
+    }
 
     if (nextExpanded && !loaded) {
       await loadComments();
@@ -365,11 +399,12 @@ function renderComment(comment: CommentItem) {
         <span>({commentCount})</span>
       </button>
 
-      {expanded && (
-       <section
+     {expanded && (
+        <section
+          ref={panelRootRef}
           aria-label="Post comments"
-          className="col-start-1 col-span-full row-start-2 mt-2 w-full min-w-0 space-y-4 rounded-xl border border-[#8A7951]/35 bg-[#17232B] bg-cover bg-center p-3 text-[#F1F0EC] shadow-lg shadow-black/20 sm:p-4"
-          style={{ backgroundImage }}
+          className="col-start-1 col-span-full row-start-2 mt-2 w-full min-w-0 space-y-4 rounded-xl border border-[#8A7951]/35 bg-[#000000] bg-cover bg-center p-3 text-[#F1F0EC] shadow-lg shadow-black/20 sm:p-4"
+        
         >
           <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
             <div className="flex min-w-0 items-center gap-2">

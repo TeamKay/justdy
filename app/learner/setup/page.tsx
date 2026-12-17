@@ -5,6 +5,10 @@ import { redirect } from "next/navigation";
 import LearnerSetupForm from "@/app/_components/learner/LearnerSetupForm";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import {
+  CAPABILITIES,
+  hasCapability,
+} from "@/lib/auth/capabilities";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +55,7 @@ export default async function LearnerSetupPage({
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
     select: {
-      role: true,
+      id: true,
       email: true,
       emailVerified: true,
       studentProfile: {
@@ -66,8 +70,13 @@ export default async function LearnerSetupPage({
     redirect("/auth?mode=signin");
   }
 
-  if (String(user.role).toUpperCase() !== "LEARNER") {
-    redirect("/dashboard");
+  const canLearn = await hasCapability(
+    user.id,
+    CAPABILITIES.LEARN,
+  );
+
+  if (!canLearn) {
+    redirect("/auth?mode=signin");
   }
 
   if (!user.emailVerified) {

@@ -213,6 +213,7 @@
 
 
 
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -220,15 +221,23 @@
 
   html {
     min-height: 100%;
-    background-color: #F7F8FC;
+    background-color: #000000 !important;
+    color-scheme: dark;
   }
 
   body {
     min-height: 100vh;
-    background-color: transparent;
+    background-color: #000000 !important;
+    background-image: none !important;
     @apply text-foreground;
   }
+
+  #__next {
+    min-height: 100vh;
+    background-color: #000000;
+  }
 }
+
 
 
 

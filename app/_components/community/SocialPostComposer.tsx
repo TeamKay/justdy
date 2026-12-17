@@ -330,7 +330,7 @@ export default function SocialPostComposer({
     canvas.setPointerCapture(event.pointerId);
     context.beginPath();
     context.moveTo(x, y);
-    context.strokeStyle = "#102A27";
+    context.strokeStyle = "#3987FF";
     context.lineWidth = 4;
     context.lineCap = "round";
     context.lineJoin = "round";
@@ -700,12 +700,12 @@ export default function SocialPostComposer({
   // Guest browsing remains available, but guests cannot publish.
   if (!isAuthenticated) {
     return (
-      <section className="rounded-2xl border border-[#302044]/10 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-[#302044]">
+      <section className="rounded-2xl border border-white/[0.09] bg-[#171A21] p-5 text-[#F1F0EC] shadow-[0_12px_35px_rgba(0,0,0,0.28)]">
+        <h2 className="text-lg font-bold text-[#F1F0EC]">
           Join the conversation
         </h2>
 
-        <p className="mt-2 text-sm leading-6 text-[#655B70]">
+        <p className="mt-2 text-sm leading-6 text-[#9DA6B5]">
           Sign in and create your learning profile to share
           posts, ask questions and participate in the
           Justdy community.
@@ -713,7 +713,7 @@ export default function SocialPostComposer({
 
         <Link
           href="/auth?mode=signin"
-          className="mt-4 inline-flex rounded-xl bg-[#147D72] px-5 py-3 text-sm font-bold text-white hover:bg-[#10685F]"
+          className="mt-4 inline-flex rounded-xl bg-[#3987FF] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#2F76E5]"
         >
           Sign in to participate
         </Link>
@@ -725,19 +725,19 @@ export default function SocialPostComposer({
   // participation requirements cannot publish.
   if (!canParticipate) {
     return (
-      <section className="rounded-2xl border border-[#302044]/10 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-[#302044]">
+      <section className="rounded-2xl border border-white/[0.09] bg-[#171A21] p-5 text-[#F1F0EC] shadow-[0_12px_35px_rgba(0,0,0,0.28)]">
+        <h2 className="text-lg font-bold text-[#F1F0EC]">
           Complete your community access
         </h2>
 
-        <p className="mt-2 text-sm leading-6 text-[#655B70]">
+        <p className="mt-2 text-sm leading-6 text-[#9DA6B5]">
           {participationMessage ||
             "Your account needs an active, verified community profile before you can publish."}
         </p>
 
         <Link
           href="/auth?mode=signin"
-          className="mt-4 inline-flex rounded-xl bg-[#147D72] px-5 py-3 text-sm font-bold text-white hover:bg-[#10685F]"
+          className="mt-4 inline-flex rounded-xl bg-[#3987FF] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#2F76E5]"
         >
           Continue
         </Link>
@@ -752,9 +752,9 @@ export default function SocialPostComposer({
       className="mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col overflow-hidden rounded-none border border-[#8b7355]/50 bg-[#17211f] bg-cover bg-center bg-no-repeat text-[#F1F0EC] shadow-[0_20px_60px_rgba(0,0,0,0.4)] sm:h-auto sm:max-h-[90dvh] sm:rounded-2xl"
     >
       {/* Composer heading */}
-      <div className="shrink-0 border-b border-[#d9cba7]/20 bg-[#17251f]/90 px-4 py-3 sm:px-6 sm:py-4">
+      <div className="shrink-0 border-b border-white/[0.08] bg-[#171A21]/95 px-4 py-3 sm:px-6 sm:py-4">
         <div className={`flex min-w-0 items-center gap-3 ${mode === "create" ? "pr-11" : ""}`}>
-          <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full bg-[#E7F2EF] ring-1 ring-white/20">
+          <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full bg-[#202530] ring-1 ring-white/10">
             {composerImage ? (
               <Image
                 src={composerImage}
@@ -765,16 +765,16 @@ export default function SocialPostComposer({
                 className="object-cover"
               />
             ) : (
-              <span className="flex h-full w-full items-center justify-center text-sm font-extrabold text-[#147D72]">
+              <span className="flex h-full w-full items-center justify-center text-sm font-extrabold text-[#3987FF]">
                 {composerInitials}
               </span>
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-base font-extrabold tracking-tight text-[#f5e9c9] sm:text-lg">
+            <h2 className="truncate text-base font-extrabold tracking-tight text-[#F1F0EC] sm:text-lg">
               {mode === "edit" ? "Edit post" : "Create post"}
             </h2>
-            <p className="mt-0.5 truncate text-xs text-[#c7c3b6]">
+            <p className="mt-0.5 truncate text-xs text-[#9DA6B5]">
               {mode === "edit" ? `Posting as ${composerName} · Update your community post` : `Posting as ${composerName}`}
             </p>
           </div>
@@ -784,7 +784,7 @@ export default function SocialPostComposer({
               onClick={onClose}
               disabled={busy}
               aria-label="Close editor"
-              className="shrink-0 rounded-full border border-white/10 p-2 text-[#D0D5D8] transition hover:border-white/20 hover:bg-white/10 hover:text-white disabled:opacity-50"
+              className="shrink-0 rounded-full border border-white/10 p-2 text-[#9DA6B5] transition hover:border-white/20 hover:bg-white/10 hover:text-white disabled:opacity-50"
             >
               <X className="h-5 w-5" />
             </button>
@@ -794,49 +794,48 @@ export default function SocialPostComposer({
       </div>
 
       {mode === "create" && (
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[#d9cba7]/20 bg-[#1c2b25]/90 px-4 py-3 sm:px-6">
-        <button
-          type="button"
-          onClick={() => setPostType("GENERAL")}
-          disabled={busy}
-          aria-pressed={postType === "GENERAL"}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition ${
-            postType === "GENERAL"
-              ? "bg-[#d8bd69] text-[#302819] shadow-sm"
-              : "bg-white/10 text-[#E5E9E8] hover:bg-white/15"
-          }`}
-        >
-          <Send className="h-3.5 w-3.5" />
-          General post
-        </button>
-        <button
-          type="button"
-          onClick={() => setPostType("QUESTION")}
-          disabled={busy}
-          aria-pressed={postType === "QUESTION"}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition ${
-            postType === "QUESTION"
-              ? "bg-[#b9d9c7] text-[#20352b] shadow-sm"
-              : "bg-white/10 text-[#E5E9E8] hover:bg-white/15"
-          }`}
-        >
-          <HelpCircle className="h-3.5 w-3.5" />
-          Ask a question
-        </button>
+      <div className="shrink-0 border-b border-white/[0.08] bg-[#171A21]/95 px-4 py-3 sm:px-6">
+        <p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#8993A4]">What are you sharing today?</p>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setPostType("GENERAL")}
+            disabled={busy}
+            aria-pressed={postType === "GENERAL"}
+            className={`flex min-w-0 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3987FF] ${
+              postType === "GENERAL"
+                ? "border-[#3987FF]/60 bg-[#3987FF]/[0.12] text-[#EAF2FF]"
+                : "border-white/[0.08] bg-[#202530]/70 text-[#AAB4C3] hover:border-white/20 hover:bg-[#202530]"
+            }`}
+          >
+            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${postType === "GENERAL" ? "bg-[#3987FF] text-white" : "bg-white/[0.06] text-[#9DA6B5]"}`}><Send className="h-4 w-4" /></span>
+            <span className="min-w-0"><span className="block text-xs font-bold">Share a post</span><span className="mt-0.5 block text-[10px] text-[#8993A4]">An idea, note, or media</span></span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setPostType("QUESTION")}
+            disabled={busy}
+            aria-pressed={postType === "QUESTION"}
+            className={`flex min-w-0 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3987FF] ${
+              postType === "QUESTION"
+                ? "border-[#3987FF]/60 bg-[#3987FF]/[0.12] text-[#EAF2FF]"
+                : "border-white/[0.08] bg-[#202530]/70 text-[#AAB4C3] hover:border-white/20 hover:bg-[#202530]"
+            }`}
+          >
+            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${postType === "QUESTION" ? "bg-[#3987FF] text-white" : "bg-white/[0.06] text-[#9DA6B5]"}`}><HelpCircle className="h-4 w-4" /></span>
+            <span className="min-w-0"><span className="block text-xs font-bold">Ask a question</span><span className="mt-0.5 block text-[10px] text-[#8993A4]">Invite explanations and answers</span></span>
+          </button>
+        </div>
         {postType === "QUESTION" && (
-          <label className="ml-auto flex items-center gap-2 text-xs font-semibold text-[#e5d9b8]">
-
+          <label className="mt-3 flex items-center justify-between gap-3 text-xs font-semibold text-[#9DA6B5]">
+            <span>Choose a subject</span>
             <select
               value={category}
-              onChange={(event) =>
-                setCategory(event.target.value as (typeof QUESTION_CATEGORIES)[number][0])
-              }
+              onChange={(event) => setCategory(event.target.value as (typeof QUESTION_CATEGORIES)[number][0])}
               disabled={busy}
-              className="max-w-43.75 rounded-lg bg-[#243B53] px-3 py-2 text-xs text-[#f6f3f8] outline-none focus:border-[#147D72]"
+              className="max-w-44 rounded-lg border border-white/[0.10] bg-[#202530] px-3 py-2 text-xs text-[#F1F0EC] outline-none focus:border-[#3987FF] focus:ring-2 focus:ring-[#3987FF]/25"
             >
-              {QUESTION_CATEGORIES.map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
+              {QUESTION_CATEGORIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
         )}
@@ -864,7 +863,7 @@ export default function SocialPostComposer({
           rows={5}
           maxLength={100000}
           disabled={busy}
-          className="min-h-[38vh] w-full flex-1 resize-none rounded-[3px] border border-[#e5d49c] bg-[#fff4c9] px-5 py-5 text-[15px] leading-8 text-[#3d3527] shadow-[2px_5px_12px_rgba(0,0,0,0.18)] outline-none transition placeholder:text-[#8e8060] focus:border-[#d4b85e] focus:ring-4 focus:ring-[#f1d98b]/20 disabled:opacity-60 sm:min-h-[220px] sm:flex-none sm:text-base [background-image:repeating-linear-gradient(transparent,transparent_31px,rgba(132,112,72,0.13)_32px)] [background-position:0_8px]"
+          className="min-h-[38vh] w-full flex-1 resize-none border border-white/[0.08] bg-[#202530] px-5 py-5 text-[15px] leading-8 text-[#F1F0EC] shadow-[0_8px_24px_rgba(0,0,0,0.24)] outline-none transition placeholder:text-[#8993A4] focus:ring-4 focus:ring-[#3987FF]/15 disabled:opacity-60 sm:min-h-[220px] sm:flex-none sm:text-base [clip-path:polygon(1.1%_0.7%,8%_0.2%,16%_0.8%,24%_0.1%,32%_0.6%,40%_0%,48%_0.7%,56%_0.2%,64%_0.8%,72%_0.1%,80%_0.6%,88%_0%,98.8%_0.7%,99.4%_8%,100%_16%,99.3%_24%,100%_32%,99.4%_40%,100%_48%,99.2%_56%,99.8%_64%,99.3%_72%,100%_80%,99.5%_88%,99%_99.1%,92%_99.6%,84%_99%,76%_100%,68%_99.3%,60%_100%,52%_99.4%,44%_100%,36%_99.2%,28%_99.8%,20%_99.3%,12%_100%,1%_99.2%,0.5%_92%,0%_84%,0.7%_76%,0%_68%,0.8%_60%,0%_52%,0.6%_44%,0%_36%,0.7%_28%,0%_20%,0.6%_12%)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3987FF]"
         />
         <div className="flex pt-2 min-w-0 items-end justify-end gap-3 sm:justify-end">
 
@@ -883,10 +882,10 @@ export default function SocialPostComposer({
         {media.length > 0 && (
           <div className="mt-4">
             <div className="mb-2 flex items-center justify-between">
-              <p className="text-xs font-bold text-[#e8d9b3]">
+              <p className="text-xs font-bold text-[#F1F0EC]">
                 Attachments
               </p>
-              <span className="text-xs text-[#c9c0a7]">
+              <span className="text-xs text-[#8993A4]">
                 {media.length} of {MAX_FILES}
               </span>
             </div>
@@ -897,7 +896,7 @@ export default function SocialPostComposer({
                 return (
                 <div
                   key={item.id}
-                  className="relative aspect-square overflow-hidden rounded-md border-2 border-[#e8d9b3] bg-[#f7edce] shadow-[3px_5px_12px_rgba(0,0,0,0.25)]"
+                  className="relative aspect-square overflow-hidden border border-white/[0.10] bg-[#202530] shadow-[0_8px_20px_rgba(0,0,0,0.28)] [clip-path:polygon(1%_1%,10%_0%,20%_1%,30%_0%,40%_1%,50%_0%,60%_1%,70%_0%,80%_1%,90%_0%,99%_1%,100%_10%,99%_20%,100%_30%,99%_40%,100%_50%,99%_60%,100%_70%,99%_80%,100%_90%,99%_99%,90%_100%,80%_99%,70%_100%,60%_99%,50%_100%,40%_99%,30%_100%,20%_99%,10%_100%,1%_99%,0%_90%,1%_80%,0%_70%,1%_60%,0%_50%,1%_40%,0%_30%,1%_20%,0%_10%)]"
                 >
                   {item.type === "VIDEO" ? (
                     <video
@@ -906,7 +905,7 @@ export default function SocialPostComposer({
                       className="h-full w-full object-cover"
                     />
                   ) : item.type === "FILE" ? (
-                    <div className="flex h-full flex-col items-center justify-center gap-2 p-3 text-center text-[#D0D5D8]">
+                    <div className="flex h-full flex-col items-center justify-center gap-2 p-3 text-center text-[#9DA6B5]">
                       <ImagePlus className="h-8 w-8" />
                       <span className="break-all text-xs">{mediaName}</span>
                     </div>
@@ -955,7 +954,7 @@ export default function SocialPostComposer({
         )}
 
         {/* Media and subject tools */}
-        <div className="mt-2 shrink-0 rounded-lg border border-[#d9cba7]/25 bg-[#18251f]/95 p-3 shadow-inner shadow-black/20">
+        <div className="mt-2 shrink-0 rounded-lg border border-white/[0.08] bg-[#171A21]/95 p-3 shadow-inner shadow-black/20">
           <div className="flex w-full flex-nowrap items-center gap-2">
             <div className="relative w-[108px] min-w-0 shrink-0 sm:w-[132px]">
 
@@ -966,18 +965,18 @@ export default function SocialPostComposer({
                 onChange={(event) => setVisibility(event.target.value as Visibility)}
                 disabled={busy}
                 aria-label="Post visibility"
-                className="w-full appearance-none rounded-xl border border-[#d9cba7]/35 bg-[#263a30] py-2.5 pl-2.5 pr-7 text-[11px] font-bold text-[#f0e5c7] outline-none transition focus:border-[#d8bd69]/70 focus:ring-2 focus:ring-[#d8bd69]/15 disabled:opacity-50 sm:pl-3 sm:pr-9 sm:text-xs"
+                className="w-full appearance-none rounded-xl border border-white/[0.10] bg-[#202530] py-2.5 pl-2.5 pr-7 text-[11px] font-bold text-[#F1F0EC] outline-none transition focus:border-[#3987FF]/70 focus:ring-2 focus:ring-[#3987FF]/15 disabled:opacity-50 sm:pl-3 sm:pr-9 sm:text-xs"
               >
                 <option value="PUBLIC">Public</option>
                 <option value="FOLLOWERS">Followers</option>
                 <option value="ONLY_ME">Only me</option>
               </select>
               {visibility === "PUBLIC" ? (
-                <Globe2 className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8AD7C5] sm:right-3" />
+                <Globe2 className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#3987FF] sm:right-3" />
               ) : visibility === "FOLLOWERS" ? (
-                <Users className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8AD7C5] sm:right-3" />
+                <Users className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#3987FF] sm:right-3" />
               ) : (
-                <Lock className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8AD7C5] sm:right-3" />
+                <Lock className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#3987FF] sm:right-3" />
               )}
             </div>
 
@@ -994,7 +993,7 @@ export default function SocialPostComposer({
                   }
                   disabled={busy}
                   aria-label="Post layout"
-                  className="w-full appearance-none rounded-xl border border-white/15 bg-[#15202B]/90 py-2.5 pl-2.5 pr-7 text-[10px] font-semibold text-[#F1F0EC] outline-none transition focus:border-[#8AD7C5]/60 sm:px-3 sm:pr-8 sm:text-xs"
+                  className="w-full appearance-none rounded-xl border border-white/[0.10] bg-[#202530] py-2.5 pl-2.5 pr-7 text-[10px] font-semibold text-[#F1F0EC] outline-none transition focus:border-[#3987FF]/60 sm:px-3 sm:pr-8 sm:text-xs"
                 >
                   <option value="TEXT_TOP">Text above media</option>
                   <option value="IMAGE_TOP">Media above text</option>
@@ -1030,7 +1029,7 @@ export default function SocialPostComposer({
               disabled={busy || media.length >= MAX_FILES}
               aria-label="Add photos"
               title="Add photos"
-              className="inline-flex size-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-[#8AD7C5]/30 bg-[#17443E]/75 px-2 py-2 text-xs font-bold text-[#B8F0E2] transition hover:border-[#8AD7C5]/60 hover:bg-[#1C554C] disabled:cursor-not-allowed disabled:opacity-40 sm:h-11 sm:w-auto sm:min-w-[104px] sm:px-3"
+              className="inline-flex size-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-[#3987FF]/25 bg-[#202C40] px-2 py-2 text-xs font-bold text-[#C9DDFF] transition hover:border-[#3987FF]/60 hover:bg-[#263B5B] disabled:cursor-not-allowed disabled:opacity-40 sm:h-11 sm:w-auto sm:min-w-[104px] sm:px-3"
             >
               <ImagePlus className="h-4 w-4" />
               <span className="hidden sm:inline">Photos</span>
@@ -1042,9 +1041,9 @@ export default function SocialPostComposer({
               disabled={busy || media.length >= MAX_FILES || media.some((item) => item.type === "VIDEO")}
               aria-label="Add video"
               title="Add video"
-              className="inline-flex size-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/15 bg-[#15202B]/75 px-2 py-2 text-xs font-bold text-[#F1F0EC] transition hover:border-[#8AD7C5]/40 hover:bg-[#1B2A37] disabled:cursor-not-allowed disabled:opacity-40 sm:h-11 sm:w-auto sm:min-w-[104px] sm:px-3"
+              className="inline-flex size-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/[0.10] bg-[#202530] px-2 py-2 text-xs font-bold text-[#F1F0EC] transition hover:border-[#3987FF]/40 hover:bg-[#263040] disabled:cursor-not-allowed disabled:opacity-40 sm:h-11 sm:w-auto sm:min-w-[104px] sm:px-3"
             >
-              <Video className="h-4 w-4 text-[#8AD7C5]" />
+              <Video className="h-4 w-4 text-[#3987FF]" />
               <span className="hidden sm:inline">Video</span>
             </button>
 
@@ -1056,8 +1055,8 @@ export default function SocialPostComposer({
               aria-controls="social-post-math-tools"
               className={`inline-flex size-10 shrink-0 items-center justify-center gap-1 rounded-xl border px-2 py-2 text-xs font-bold transition sm:h-11 sm:w-auto sm:min-w-[124px] sm:px-3 ${
                 showMathTools
-                  ? "border-[#8AD7C5]/65 bg-[#1C554C] text-[#D8FFF5]"
-                  : "border-[#8AD7C5]/25 bg-[#153D38]/70 text-[#B8F0E2] hover:border-[#8AD7C5]/55 hover:bg-[#17443E]"
+                  ? "border-[#3987FF]/65 bg-[#263B5B] text-[#DCE9FF]"
+                  : "border-white/[0.10] bg-[#202530] text-[#9DA6B5] hover:border-[#3987FF]/45 hover:bg-[#263040]"
               }`}
             >
               <Calculator className="h-4 w-4" />
@@ -1071,11 +1070,11 @@ export default function SocialPostComposer({
 
           {showMathTools && (
             <div className="fixed inset-0 z-[1000] flex items-end justify-center bg-black/70 px-3 pb-[8dvh] pt-4 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowMathTools(false); }}>
-              <section id="social-post-math-tools" role="dialog" aria-modal="true" aria-label="Post creation tools" className="flex max-h-[78dvh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-[#8AD7C5]/30 bg-[#101D28] text-[#F1F0EC] shadow-[0_24px_80px_rgba(0,0,0,0.6)]">
+              <section id="social-post-math-tools" role="dialog" aria-modal="true" aria-label="Post creation tools" className="flex max-h-[78dvh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-white/[0.10] bg-[#171A21] text-[#F1F0EC] shadow-[0_24px_80px_rgba(0,0,0,0.6)]">
                 <header className="flex items-center justify-between border-b border-white/10 px-4 py-3 sm:px-5">
                   <div className="flex items-center gap-2">
-                    <div className="flex size-9 items-center justify-center rounded-xl bg-[#17443E] text-[#B8F0E2]"><Calculator className="size-5" /></div>
-                    <div><h3 className="text-sm font-bold">Post toolbox</h3><p className="text-[11px] text-[#AEB8BC]">Equations, shapes and handwriting</p></div>
+                    <div className="flex size-9 items-center justify-center rounded-xl bg-[#263B5B] text-[#C9DDFF]"><Calculator className="size-5" /></div>
+                    <div><h3 className="text-sm font-bold">Post toolbox</h3><p className="text-[11px] text-[#9DA6B5]">Equations, shapes and handwriting</p></div>
                   </div>
                   <button type="button" onClick={() => setShowMathTools(false)} aria-label="Close toolbox" className="rounded-full p-2 text-white/70 hover:bg-white/10 hover:text-white"><X className="size-5" /></button>
                 </header>
@@ -1086,7 +1085,7 @@ export default function SocialPostComposer({
                     ["shapes", "Shapes", Radical],
                     ["drawing", "Draw / Write", ImagePlus],
                   ] as const).map(([tab, label, Icon]) => (
-                    <button key={tab} type="button" onClick={() => setMathToolTab(tab)} aria-pressed={mathToolTab === tab} className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-2 text-xs font-semibold transition ${mathToolTab === tab ? "bg-[#1C554C] text-[#D8FFF5] ring-1 ring-[#8AD7C5]/40" : "text-[#B8C2C6] hover:bg-white/5 hover:text-white"}`}>
+                    <button key={tab} type="button" onClick={() => setMathToolTab(tab)} aria-pressed={mathToolTab === tab} className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-2 text-xs font-semibold transition ${mathToolTab === tab ? "bg-[#263B5B] text-[#DCE9FF] ring-1 ring-[#3987FF]/40" : "text-[#9DA6B5] hover:bg-white/[0.06] hover:text-white"}`}>
                       <Icon className="size-4" />{label}
                     </button>
                   ))}
@@ -1095,17 +1094,17 @@ export default function SocialPostComposer({
                 <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
                   {mathToolTab === "equations" && (
                     <div>
-                      <p className="mb-2 text-xs font-semibold text-[#B8F0E2]">LaTeX equation</p>
-                      <div className="flex items-center gap-2 rounded-xl border border-[#8AD7C5]/30 bg-[#0B151E] p-2 focus-within:border-[#8AD7C5]/70">
-                        <span className="px-2 font-serif text-lg text-[#8AD7C5]">ƒ(x)</span>
+                      <p className="mb-2 text-xs font-semibold text-[#C9DDFF]">LaTeX equation</p>
+                      <div className="flex items-center gap-2 rounded-xl border border-[#3987FF]/25 bg-[#0B0D12] p-2 focus-within:border-[#3987FF]/70">
+                        <span className="px-2 font-serif text-lg text-[#3987FF]">ƒ(x)</span>
                         <input value={latexInput} onChange={(event) => setLatexInput(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); if (latexInput.trim()) insertLatex(latexInput.trim()); } }} placeholder="\frac{a}{b} + x^2" disabled={busy} className="min-w-0 flex-1 bg-transparent py-2 font-mono text-sm text-white outline-none placeholder:text-white/35" />
-                        <button type="button" onClick={() => { insertLatex(latexInput.trim()); setShowMathTools(false); }} disabled={busy || !latexInput.trim()} className="rounded-lg bg-[#147D72] px-3 py-2 text-xs font-bold text-white hover:bg-[#1A9184] disabled:opacity-40">Insert</button>
+                        <button type="button" onClick={() => { insertLatex(latexInput.trim()); setShowMathTools(false); }} disabled={busy || !latexInput.trim()} className="rounded-lg bg-[#3987FF] px-3 py-2 text-xs font-bold text-white hover:bg-[#2F76E5] disabled:opacity-40">Insert</button>
                       </div>
-                      <p className="mb-2 mt-4 text-[10px] font-bold uppercase tracking-wider text-[#AEB8BC]">Common symbols</p>
+                      <p className="mb-2 mt-4 text-[10px] font-bold uppercase tracking-wider text-[#9DA6B5]">Common symbols</p>
                       <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
-                        {mathSymbols.map((symbol) => <button key={symbol.label} type="button" title={symbol.label} onClick={() => setLatexInput((current) => `${current}${symbol.value}`)} disabled={busy} className="min-h-10 rounded-lg border border-white/10 bg-white/5 px-2 text-xs text-[#DDF8F1] hover:border-[#8AD7C5]/45 hover:bg-[#17443E]/80">{symbol.label === "Square root" ? <Radical className="mx-auto size-4" /> : symbol.label === "Summation" ? <Sigma className="mx-auto size-4" /> : symbol.label === "Divide" ? <Divide className="mx-auto size-4" /> : symbol.value.replaceAll("\\", "").replace(/[{}]/g, "")}</button>)}
+                        {mathSymbols.map((symbol) => <button key={symbol.label} type="button" title={symbol.label} onClick={() => setLatexInput((current) => `${current}${symbol.value}`)} disabled={busy} className="min-h-10 rounded-lg border border-white/[0.08] bg-[#202530] px-2 text-xs text-[#C9DDFF] hover:border-[#3987FF]/45 hover:bg-[#263B5B]">{symbol.label === "Square root" ? <Radical className="mx-auto size-4" /> : symbol.label === "Summation" ? <Sigma className="mx-auto size-4" /> : symbol.label === "Divide" ? <Divide className="mx-auto size-4" /> : symbol.value.replaceAll("\\", "").replace(/[{}]/g, "")}</button>)}
                       </div>
-                      <p className="mt-3 text-[10px] leading-4 text-[#8F9DA3]">Equations are inserted as LaTeX. The post feed needs KaTeX or MathJax to render them as formatted mathematics.</p>
+                      <p className="mt-3 text-[10px] leading-4 text-[#8993A4]">Equations are inserted as LaTeX. The post feed needs KaTeX or MathJax to render them as formatted mathematics.</p>
                     </div>
                   )}
 
@@ -1113,16 +1112,16 @@ export default function SocialPostComposer({
                     <div className="space-y-5">
                       <div>
                         <h4 className="mb-1 text-sm font-bold text-[#B8F0E2]">Shapes library</h4>
-                        <p className="text-xs leading-5 text-[#B8C2C6]">Browse symbols for mathematics, science, geometry, diagrams and more. Select any item to insert it into your post.</p>
+                        <p className="text-xs leading-5 text-[#9DA6B5]">Browse symbols for mathematics, science, geometry, diagrams and more. Select any item to insert it into your post.</p>
                       </div>
                       {shapeLibrary.map((group) => (
                         <section key={group.category}>
-                          <h5 className="mb-2 border-b border-white/10 pb-2 text-[11px] font-bold uppercase tracking-wider text-[#8AD7C5]">{group.category}</h5>
+                          <h5 className="mb-2 border-b border-white/10 pb-2 text-[11px] font-bold uppercase tracking-wider text-[#3987FF]">{group.category}</h5>
                           <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                             {group.items.map(([label, value]) => (
-                              <button key={`${group.category}-${label}`} type="button" title={`Insert ${label}`} onClick={() => { insertAtCursor(` ${value} `); setShowMathTools(false); }} disabled={busy} className="flex min-h-[68px] flex-col items-center justify-center gap-1 rounded-xl border border-white/10 bg-white/[0.045] px-2 py-2 text-center transition hover:border-[#8AD7C5]/50 hover:bg-[#17443E]/80 disabled:opacity-40">
-                                <span className="text-xl font-semibold text-[#E5FFF7]">{value}</span>
-                                <span className="text-[9px] leading-3 text-[#AEB8BC]">{label}</span>
+                              <button key={`${group.category}-${label}`} type="button" title={`Insert ${label}`} onClick={() => { insertAtCursor(` ${value} `); setShowMathTools(false); }} disabled={busy} className="flex min-h-[68px] flex-col items-center justify-center gap-1 rounded-xl border border-white/[0.08] bg-[#202530] px-2 py-2 text-center transition hover:border-[#3987FF]/50 hover:bg-[#263B5B] disabled:opacity-40">
+                                <span className="text-xl font-semibold text-[#F1F0EC]">{value}</span>
+                                <span className="text-[9px] leading-3 text-[#9DA6B5]">{label}</span>
                               </button>
                             ))}
                           </div>
@@ -1134,8 +1133,8 @@ export default function SocialPostComposer({
                   {mathToolTab === "drawing" && (
                     <div>
                       <div className="mb-3 flex items-center justify-between gap-2"><p className="text-xs text-[#B8C2C6]">Draw a diagram or write by hand.</p><button type="button" onClick={clearDrawing} className="rounded-lg border border-white/15 px-3 py-1.5 text-xs text-[#D5E0E2] hover:bg-white/10">Clear</button></div>
-                      <canvas ref={drawingCanvasRef} width={900} height={460} onPointerDown={startDrawing} onPointerMove={continueDrawing} onPointerUp={finishDrawing} onPointerCancel={finishDrawing} onPointerLeave={finishDrawing} className="h-[220px] w-full touch-none rounded-xl border border-[#8AD7C5]/25 bg-[#F8FAF7] sm:h-[280px]" aria-label="Drawing canvas" />
-                      <div className="mt-3 flex justify-end"><button type="button" onClick={addDrawingToPost} disabled={busy || media.length >= MAX_FILES} className="rounded-xl bg-[#147D72] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#1A9184] disabled:opacity-40">Add drawing to post</button></div>
+                      <canvas ref={drawingCanvasRef} width={900} height={460} onPointerDown={startDrawing} onPointerMove={continueDrawing} onPointerUp={finishDrawing} onPointerCancel={finishDrawing} onPointerLeave={finishDrawing} className="h-[220px] w-full touch-none rounded-xl border border-white/[0.10] bg-[#202530] sm:h-[280px]" aria-label="Drawing canvas" />
+                      <div className="mt-3 flex justify-end"><button type="button" onClick={addDrawingToPost} disabled={busy || media.length >= MAX_FILES} className="rounded-xl bg-[#3987FF] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#2F76E5] disabled:opacity-40">Add drawing to post</button></div>
                     </div>
                   )}
                 </div>
@@ -1146,7 +1145,7 @@ export default function SocialPostComposer({
       </div>
 
       {/* Publishing footer */}
-      <div className="mt-auto shrink-0 border-t border-[#d9cba7]/20 bg-[#17251f]/95 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 backdrop-blur-md sm:px-6 sm:pb-4">
+      <div className="mt-auto shrink-0 border-t border-white/[0.08] bg-[#171A21]/95 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 backdrop-blur-md sm:px-6 sm:pb-4">
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
           <button
             type="submit"
@@ -1157,7 +1156,7 @@ export default function SocialPostComposer({
                 : !content.trim() && media.length === 0) ||
               extractedTextLength > MAX_TEXT_LENGTH
             }
-            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#d8bd69] px-6 py-3 text-sm font-extrabold text-[#302819] shadow-[0_3px_0_#927b43] transition hover:bg-[#e6ce80] hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:min-w-[160px]"
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#3987FF] px-6 py-3 text-sm font-extrabold text-white shadow-[0_3px_0_#1E56A6] transition hover:bg-[#2F76E5] hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:min-w-[160px]"
           >
             {publishing ? (
               <>
@@ -1180,7 +1179,7 @@ export default function SocialPostComposer({
             )}
           </button>
         </div>
-        <p className="mt-3 text-center text-[11px] text-[#d0c8b2] sm:text-left">
+        <p className="mt-3 text-center text-[11px] text-[#8993A4] sm:text-left">
           {mode === "edit" ? "Your changes will update this post. The original post and its discussions will remain." : "Your ideas can inspire someone else&apos;s learning journey."}
         </p>
       </div>

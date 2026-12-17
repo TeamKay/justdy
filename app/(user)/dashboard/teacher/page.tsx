@@ -1,3 +1,4 @@
+
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
@@ -8,22 +9,22 @@ import DashboardLoading from "@/app/(user)/dashboard/dashboard-loading";
 async function TeacherDashboardContent() {
   const data = await getDashboardData();
 
-  if (!data.account.isTeacherAdmin) {
+  // Teaching access requires an eligible role, an active account,
+  // and a verified teaching profile.
+  if (!data.account.isTeacher) {
     redirect(
-      data.account.isLearner ? "/dashboard/learner" : "/auth?mode=signin",
+      data.account.isLearner
+        ? "/dashboard/learner"
+        : "/auth?mode=signin",
     );
   }
 
   return (
     <main className="mx-auto w-full max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-      <TeacherDashboard
+     <TeacherDashboard
         account={data.account}
         upcoming={data.teacherUpcoming}
-        completedSessions={data.completedSessions}
-        latestPayout={data.latestPayout}
-        adminStats={data.adminStats}
-        clientGrowth={data.clientGrowth}
-        recentClients={data.recentClients}
+        completedSessions={data.teacherCompletedSessions}
       />
     </main>
   );

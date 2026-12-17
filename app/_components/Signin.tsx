@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Loader } from "lucide-react";
+import { Loader, StickyNote } from "lucide-react";
 import { toast } from "sonner";
 import Cookies from "js-cookie";
 
@@ -69,24 +69,10 @@ export function SigninPage({
         },
         {
           onError: (ctx) => {
-            console.error("BETTER AUTH SIGN IN ERROR:", ctx.error);
-
-            console.error("BETTER AUTH ERROR MESSAGE:", ctx.error?.message);
-
-            console.error("BETTER AUTH ERROR CODE:", ctx.error?.code);
-
-            console.error("BETTER AUTH ERROR STATUS:", ctx.error?.status);
-
-            console.error(
-              "BETTER AUTH ERROR STATUS TEXT:",
-              ctx.error?.statusText,
-            );
-
             const status = ctx.error?.status;
             const code = ctx.error?.code;
             const message = ctx.error?.message;
 
-            // Email verification required
             if (status === 403) {
               setLoginError(
                 "Please verify your email address before signing in.",
@@ -94,7 +80,6 @@ export function SigninPage({
               return;
             }
 
-            // Invalid credentials
             if (
               code === "INVALID_EMAIL_OR_PASSWORD" ||
               code === "INVALID_PASSWORD"
@@ -103,7 +88,6 @@ export function SigninPage({
               return;
             }
 
-            // Other Better Auth error
             if (message) {
               setLoginError(message);
               return;
@@ -115,11 +99,6 @@ export function SigninPage({
       );
 
       if (error) {
-        console.error(
-          "SIGN IN ERROR:",
-          JSON.stringify(error, Object.getOwnPropertyNames(error)),
-        );
-
         const errorMessage =
           error.message ||
           (error as { code?: string }).code ||
@@ -131,20 +110,14 @@ export function SigninPage({
             ? "Invalid email or password."
             : errorMessage,
         );
-
         return;
       }
 
-      // Authentication succeeded but no user was returned
       if (!data?.user) {
-        console.error("SIGN IN FAILED: Better Auth returned no user.");
-
         setLoginError("Login could not be completed. Please try again.");
-
         return;
       }
 
-      // Verify that the session was actually created
       const { data: session, error: sessionError } =
         await authClient.getSession({
           query: {
@@ -153,36 +126,20 @@ export function SigninPage({
         });
 
       if (sessionError) {
-        console.error(
-          "SESSION VERIFICATION ERROR:",
-          JSON.stringify(
-            sessionError,
-            Object.getOwnPropertyNames(sessionError),
-          ),
-        );
-
         setLoginError(
           sessionError.message ||
             "Login succeeded, but your session could not be verified. Please try again.",
         );
-
         return;
       }
 
-      // Session was not created
       if (!session?.user) {
-        console.error(
-          "SESSION VERIFICATION FAILED: Better Auth returned no session user.",
-        );
-
         setLoginError(
           "Login succeeded, but your session was not saved. Please try again.",
         );
-
         return;
       }
 
-     
       const normalizedRole = String(
         (session.user as User).role ?? (data.user as User).role ?? "LEARNER",
       )
@@ -204,7 +161,6 @@ export function SigninPage({
 
       toast.success("Successfully logged in!");
 
-    
       const workspaceCallback =
         role === "ADMIN"
           ? callbackUrl?.startsWith("/admin")
@@ -221,22 +177,21 @@ export function SigninPage({
             ? callbackUrl
             : null;
 
-const safeRedirectTo =
-  redirectTo &&
-  redirectTo.startsWith("/") &&
-  !redirectTo.startsWith("//")
-    ? redirectTo
-    : null;
+      const safeRedirectTo =
+        redirectTo &&
+        redirectTo.startsWith("/") &&
+        !redirectTo.startsWith("//")
+          ? redirectTo
+          : null;
 
-const destination =
-  safeRedirectTo ??
-  workspaceCallback ??
-  (role === "ADMIN" ? "/admin" : "/dashboard");
+      const destination =
+        safeRedirectTo ??
+        workspaceCallback ??
+        (role === "ADMIN" ? "/" : "/");
+
       router.replace(destination);
       router.refresh();
     } catch (err) {
-      console.error("LOGIN ERROR:", err);
-
       let message = "Something went wrong during login. Please try again.";
 
       if (err instanceof Error) {
@@ -266,143 +221,133 @@ const destination =
   const isSubmitting = loading || isPending;
 
   return (
-    <div className="w-full text-foreground">
-      <div className="p-6 sm:p-8">
-        <div className="mb-7 text-center">
-          <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Welcome back
-          </h2>
+    <div className="w-full text-stone-900">
+      <div className="mb-6 text-center">
+        
 
-          <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-            Log in to continue your learning journey.
-          </p>
-        </div>
+        <h2 className="text-2xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">
+          Welcome back
+        </h2>
 
-        <Form {...form}>
-          <form
-            onSubmit={form.handleSubmit(signInWithEmail)}
-            className="space-y-4"
-          >
-            {/* Email */}
-            <FormField
-              control={form.control}
-              name="email"
-              render={({ field }) => (
-                <FormItem className="space-y-1.5">
-                  <FormControl>
-                    <Input
-                      type="email"
-                      autoComplete="email"
-                      placeholder="Enter your email"
-                      {...field}
-                      onChange={(e) => {
-                        field.onChange(e);
-                        setLoginError(null);
-                      }}
-                      className="h-11 rounded-lg border-border bg-background text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                    />
-                  </FormControl>
+        <p className="mt-1.5 text-sm leading-relaxed text-stone-600">
+          Log in to continue your learning journey.
+        </p>
+      </div>
 
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            {/* Password */}
-            <FormField
-              control={form.control}
-              name="password"
-              render={({ field }) => (
-                <FormItem className="space-y-1.5">
-                  <FormControl>
-                    <Input
-                      type="password"
-                      autoComplete="current-password"
-                      placeholder="Enter your password"
-                      {...field}
-                      onChange={(e) => {
-                        field.onChange(e);
-                        setLoginError(null);
-                      }}
-                      className="h-11 rounded-md border-border bg-background text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                    />
-                  </FormControl>
-
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            {/* Authentication error */}
-            {loginError && (
-              <div
-                role="alert"
-                aria-live="polite"
-                className="rounded-md border border-red-500/20 bg-red-500/10 px-3 py-2.5 text-sm text-red-500"
-              >
-                {loginError}
-              </div>
+      <Form {...form}>
+        <form
+          onSubmit={form.handleSubmit(signInWithEmail)}
+          className="space-y-4"
+        >
+          <FormField
+            control={form.control}
+            name="email"
+            render={({ field }) => (
+              <FormItem className="space-y-1.5">
+                <FormControl>
+                  <Input
+                    type="email"
+                    autoComplete="email"
+                    placeholder="Enter your email"
+                    {...field}
+                    onChange={(e) => {
+                      field.onChange(e);
+                      setLoginError(null);
+                    }}
+                    className="h-11 rounded-[6px_11px_7px_10px] border border-stone-300/90 bg-white/90 text-stone-900 shadow-[inset_0_1px_2px_rgba(0,0,0,0.05)] placeholder:text-stone-400 focus-visible:border-amber-600 focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-amber-400/35"
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
             )}
+          />
 
-            {/* Submit */}
-            <Button
-              type="submit"
-              disabled={isSubmitting}
-              className="mt-2 h-11 w-full rounded-lg  bg-[#8c9112] font-semibold text-white shadow-sm transition-all hover:bg-[#787a2c]"
-            >
-              {isSubmitting ? (
-                <span className="flex items-center gap-2">
-                  <Loader className="h-4 w-4 animate-spin" />
-                  Processing...
-                </span>
-              ) : (
-                "Continue"
-              )}
-            </Button>
-          </form>
-        </Form>
+          <FormField
+            control={form.control}
+            name="password"
+            render={({ field }) => (
+              <FormItem className="space-y-1.5">
+                <FormControl>
+                  <Input
+                    type="password"
+                    autoComplete="current-password"
+                    placeholder="Enter your password"
+                    {...field}
+                    onChange={(e) => {
+                      field.onChange(e);
+                      setLoginError(null);
+                    }}
+                    className="h-11 rounded-[10px_6px_11px_7px] border border-stone-300/90 bg-white/90 text-stone-900 shadow-[inset_0_1px_2px_rgba(0,0,0,0.05)] placeholder:text-stone-400 focus-visible:border-amber-600 focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-amber-400/35"
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
 
-        {/* Sign up */}
-        <div className="mt-6 border-t border-border pt-5">
-          <p className="text-center text-sm text-muted-foreground">
-            Don&apos;t have an account?{" "}
-            <button
-              type="button"
-              onClick={() => {
-                setLoginError(null);
+          {loginError && (
+            <div
+              role="alert"
+              aria-live="polite"
+              className="rounded-[6px_10px_6px_10px] border border-red-500/35 bg-red-100/90 px-3.5 py-2.5 text-sm font-medium text-red-700"
+            >
+              {loginError}
+            </div>
+          )}
 
-                if (onSwitchToSignup) {
-                  onSwitchToSignup();
-                }
-              }}
-              className="font-semibold text-primary underline-offset-4 transition-colors hover:underline"
-            >
-              Sign up instead
-            </button>
-          </p>
+          <Button
+            type="submit"
+            disabled={isSubmitting}
+            className="mt-2 h-11 w-full rounded-[7px_12px_8px_11px] border border-stone-900/20 bg-[#8c9112] font-bold text-white shadow-[2px_3px_0_rgba(28,25,23,0.35)] transition-all hover:-translate-y-0.5 hover:bg-[#787a2c] active:translate-y-0"
+          >
+            {isSubmitting ? (
+              <span className="flex items-center gap-2">
+                <Loader className="h-4 w-4 animate-spin" />
+                Processing...
+              </span>
+            ) : (
+              "Continue"
+            )}
+          </Button>
+        </form>
+      </Form>
 
-          <p className="mt-4 text-[11px] leading-relaxed text-muted-foreground">
-            This site is protected by reCAPTCHA Enterprise and the Google{" "}
-            <a
-              href="https://policies.google.com/privacy"
-              target="_blank"
-              rel="noreferrer"
-              className="text-primary underline underline-offset-2"
-            >
-              Privacy Policy
-            </a>{" "}
-            and{" "}
-            <a
-              href="https://policies.google.com/terms"
-              target="_blank"
-              rel="noreferrer"
-              className="text-primary underline underline-offset-2"
-            >
-              Terms of Service
-            </a>{" "}
-            apply.
-          </p>
-        </div>
+      <div className="mt-6 border-t border-dashed border-stone-400/35 pt-5">
+        <p className="text-center text-sm text-stone-700">
+          Don&apos;t have an account?{" "}
+          <button
+            type="button"
+            onClick={() => {
+              setLoginError(null);
+              onSwitchToSignup?.();
+            }}
+            className="font-extrabold text-stone-950 underline decoration-amber-500 decoration-2 underline-offset-4 transition-colors hover:text-[#6e720b]"
+          >
+            Sign up instead
+          </button>
+        </p>
+
+        <p className="mt-4 text-[11px] leading-relaxed text-stone-500">
+          This site is protected by reCAPTCHA Enterprise and the Google{" "}
+          <a
+            href="https://policies.google.com/privacy"
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium text-stone-700 underline underline-offset-2"
+          >
+            Privacy Policy
+          </a>{" "}
+          and{" "}
+          <a
+            href="https://policies.google.com/terms"
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium text-stone-700 underline underline-offset-2"
+          >
+            Terms of Service
+          </a>{" "}
+          apply.
+        </p>
       </div>
     </div>
   );

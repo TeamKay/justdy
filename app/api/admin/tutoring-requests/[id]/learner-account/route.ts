@@ -4,6 +4,10 @@ import { headers } from "next/headers";
 import prisma from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { ensureSocialProfileForUser } from "@/lib/social/ensure-profile";
+import {
+  CAPABILITIES,
+  hasCapability,
+} from "@/lib/auth/capabilities";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -187,15 +191,20 @@ export async function POST(
       );
     }
 
-    if (String(learner.role).toUpperCase() !== "LEARNER") {
-      return NextResponse.json(
-        {
-          error:
-            "The learner email belongs to a non-learner account. Resolve this manually before linking.",
-        },
-        { status: 409 },
-      );
-    }
+   const canLearn = await hasCapability(
+  learner.id,
+  CAPABILITIES.LEARN,
+);
+
+if (!canLearn) {
+  return NextResponse.json(
+    {
+      error:
+        "The account is not eligible for learner access. Resolve this manually before linking.",
+    },
+    { status: 409 },
+  );
+}
 
     if (requestRow.learnerUserId && requestRow.learnerUserId !== learner.id) {
       return NextResponse.json(

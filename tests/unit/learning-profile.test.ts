@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   headers: vi.fn(),
   revalidatePath: vi.fn(),
   userFindUnique: vi.fn(),
+  hasCapability: vi.fn(),
   studentProfileUpdate: vi.fn(),
   studentProfileUpsert: vi.fn(),
 }));
@@ -24,6 +25,13 @@ vi.mock("@/lib/auth", () => ({
       getSession: mocks.getSession,
     },
   },
+}));
+
+vi.mock("@/lib/auth/capabilities", () => ({
+  CAPABILITIES: {
+    LEARN: "CAN_LEARN",
+  },
+  hasCapability: mocks.hasCapability,
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -45,7 +53,7 @@ describe("saveWeeklyLearningTarget", () => {
     vi.clearAllMocks();
 
     mocks.headers.mockResolvedValue(new Headers());
-
+    mocks.hasCapability.mockResolvedValue(true);
     mocks.getSession.mockResolvedValue({
       user: {
         id: "learner-1",
@@ -74,26 +82,24 @@ describe("saveWeeklyLearningTarget", () => {
     expect(mocks.studentProfileUpdate).not.toHaveBeenCalled();
   });
 
-  it("rejects users who do not have the learner role", async () => {
-    mocks.userFindUnique.mockResolvedValue({
-      role: "TEACHER",
-    });
+  it("rejects users who do not have learning access", async () => {
+  mocks.hasCapability.mockResolvedValue(false);
 
-    const result = await saveWeeklyLearningTarget(5);
+  const result = await saveWeeklyLearningTarget(5);
 
-    expect(result.success).toBe(false);
-    expect(result.error).toContain("Only learner accounts");
-    expect(mocks.studentProfileUpdate).not.toHaveBeenCalled();
-  });
+  expect(result.success).toBe(false);
+  expect(result.error).toContain("eligible for learning access");
+  expect(mocks.studentProfileUpdate).not.toHaveBeenCalled();
+});
 
-  it("rejects users whose account cannot be found", async () => {
-    mocks.userFindUnique.mockResolvedValue(null);
+  it("rejects users whose account is missing or inactive", async () => {
+  mocks.hasCapability.mockResolvedValue(false);
 
-    const result = await saveWeeklyLearningTarget(5);
+  const result = await saveWeeklyLearningTarget(5);
 
-    expect(result.success).toBe(false);
-    expect(mocks.studentProfileUpdate).not.toHaveBeenCalled();
-  });
+  expect(result.success).toBe(false);
+  expect(mocks.studentProfileUpdate).not.toHaveBeenCalled();
+});
 
   it.each([0, -1, 21, 1.5, NaN, Infinity])(
     "rejects invalid weekly target %s",
@@ -117,10 +123,10 @@ describe("saveWeeklyLearningTarget", () => {
       expect(result.message).toContain("updated");
     }
 
-    expect(mocks.userFindUnique).toHaveBeenCalledWith({
-      where: { id: "learner-1" },
-      select: { role: true },
-    });
+  expect(mocks.hasCapability).toHaveBeenCalledWith(
+  "learner-1",
+  "CAN_LEARN",
+);
 
     expect(mocks.studentProfileUpdate).toHaveBeenCalledWith({
       where: { userId: "learner-1" },

@@ -1,3 +1,4 @@
+
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -21,14 +22,14 @@ export default async function SettingsPage() {
       id: session.user.id,
     },
     select: {
-      id: true,
       name: true,
       email: true,
       imageUrl: true,
       socialProfile: {
         select: {
           username: true,
-          isPrivate: true,
+          displayName: true,
+          bio: true,
           status: true,
         },
       },
@@ -50,6 +51,11 @@ export default async function SettingsPage() {
         user.socialProfile?.status === "ACTIVE"
           ? {
               username: user.socialProfile.username,
+              displayName:
+                user.socialProfile.displayName ||
+                user.name ||
+                "Justdy User",
+              bio: user.socialProfile.bio ?? "",
             }
           : null
       }

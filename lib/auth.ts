@@ -523,18 +523,21 @@ export const auth = betterAuth({
           }),
         });
 
-        if (result.error) {
+       if (result.error) {
           console.error("VERIFICATION EMAIL ERROR:", result.error);
 
-          return;
+          throw new Error(
+            `Resend rejected the verification email: ${result.error.message}`,
+          );
         }
 
         console.log("VERIFICATION EMAIL SENT:", {
           email: user.email,
           emailId: result.data?.id,
         });
-      } catch (error) {
+     } catch (error) {
         console.error("VERIFICATION EMAIL FAILED:", error);
+        throw error;
       }
     },
 

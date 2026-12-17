@@ -5,6 +5,10 @@ import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import {
+  CAPABILITIES,
+  hasCapability,
+} from "@/lib/auth/capabilities";
 
 const ALLOWED_GRADE_LEVELS = [
   "Pre-K",
@@ -24,6 +28,14 @@ const ALLOWED_GRADE_LEVELS = [
 ] as const;
 
 export type GradeLevel = (typeof ALLOWED_GRADE_LEVELS)[number];
+
+/*
+ * SAVE LEARNER GRADE
+ *
+ * Every active Justdy account can maintain a learner profile,
+ * regardless of whether its application role is LEARNER,
+ * TUTOR, or ADMIN.
+ */
 
 export async function saveLearnerGrade(gradeLevel: string) {
   try {
@@ -49,15 +61,16 @@ export async function saveLearnerGrade(gradeLevel: string) {
       };
     }
 
-    const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { role: true },
-    });
+    const canLearn = await hasCapability(
+      session.user.id,
+      CAPABILITIES.LEARN,
+    );
 
-    if (!user || String(user.role).toUpperCase() !== "LEARNER") {
+    if (!canLearn) {
       return {
         success: false,
-        error: "Only learner accounts can save a learning grade.",
+        error:
+          "Your account is not currently eligible for learning access.",
       };
     }
 
@@ -79,6 +92,7 @@ export async function saveLearnerGrade(gradeLevel: string) {
     revalidatePath("/dashboard/learner");
     revalidatePath("/dashboard/progress");
     revalidatePath("/dashboard/sessions");
+    revalidatePath("/learner/setup");
 
     return {
       success: true,
@@ -95,6 +109,12 @@ export async function saveLearnerGrade(gradeLevel: string) {
   }
 }
 
+/*
+ * SAVE WEEKLY LEARNING TARGET
+ *
+ * Available to every active account with learner capability.
+ */
+
 export async function saveWeeklyLearningTarget(target: number) {
   try {
     const session = await auth.api.getSession({
@@ -104,7 +124,8 @@ export async function saveWeeklyLearningTarget(target: number) {
     if (!session?.user?.id) {
       return {
         success: false,
-        error: "Please sign in to update your weekly learning target.",
+        error:
+          "Please sign in to update your weekly learning target.",
       };
     }
 
@@ -115,22 +136,29 @@ export async function saveWeeklyLearningTarget(target: number) {
       };
     }
 
-    const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { role: true },
-    });
+    const canLearn = await hasCapability(
+      session.user.id,
+      CAPABILITIES.LEARN,
+    );
 
-    if (!user || String(user.role).toUpperCase() !== "LEARNER") {
+    if (!canLearn) {
       return {
         success: false,
-        error: "Only learner accounts can update a learning target.",
+        error:
+          "Your account is not currently eligible for learning access.",
       };
     }
 
     const profile = await prisma.studentProfile.update({
-      where: { userId: session.user.id },
-      data: { weeklyLearningTarget: target },
-      select: { weeklyLearningTarget: true },
+      where: {
+        userId: session.user.id,
+      },
+      data: {
+        weeklyLearningTarget: target,
+      },
+      select: {
+        weeklyLearningTarget: true,
+      },
     });
 
     revalidatePath("/dashboard");

@@ -115,6 +115,43 @@ async function queryFeedPage(
         },
       },
 
+      // Select only the viewer's own participation and submission.
+      // Other learners' answer content is never loaded into the feed.
+      challenge: {
+        select: {
+          id: true,
+          opensAt: true,
+          closesAt: true,
+          maxScore: true,
+          status: true,
+          _count: {
+            select: {
+              participants: true,
+            },
+          },
+          participants: viewer.canParticipate
+            ? {
+                where: { userId: viewer.id },
+                select: { id: true },
+                take: 1,
+              }
+            : false,
+          submissions: viewer.canParticipate
+            ? {
+                where: { userId: viewer.id },
+                select: {
+                  answer: true,
+                  status: true,
+                  score: true,
+                  feedback: true,
+                  submittedAt: true,
+                },
+                take: 1,
+              }
+            : false,
+        },
+      },
+
       author: {
         select: {
           id: true,
@@ -202,6 +239,27 @@ async function queryFeedPage(
         ? {
             category: post.question.category,
             status: post.question.status,
+          }
+        : null,
+
+      challenge: post.challenge
+        ? {
+            id: post.challenge.id,
+            opensAt: post.challenge.opensAt,
+            closesAt: post.challenge.closesAt,
+            maxScore: post.challenge.maxScore,
+            status: post.challenge.status,
+            participantCount: post.challenge._count.participants,
+            viewerJoined: (post.challenge.participants?.length ?? 0) > 0,
+            viewerSubmission: post.challenge.submissions?.[0]
+              ? {
+                  answer: post.challenge.submissions[0].answer,
+                  status: post.challenge.submissions[0].status,
+                  score: post.challenge.submissions[0].score,
+                  feedback: post.challenge.submissions[0].feedback,
+                  submittedAt: post.challenge.submissions[0].submittedAt,
+                }
+              : null,
           }
         : null,
 

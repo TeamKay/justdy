@@ -68,7 +68,7 @@ export default function SocialPostBookmark({
       aria-label={bookmarked ? "Remove saved post" : "Save post"}
       aria-pressed={bookmarked}
       title={bookmarked ? "Saved" : "Save post"}
-      className={`flex h-10 w-10 items-center justify-center rounded-full transition hover:bg-[#147D72]/10 disabled:cursor-not-allowed disabled:opacity-50 ${
+      className={`flex h-10 w-10 items-center justify-center rounded-lg transition hover:bg-[#147D72]/10 disabled:cursor-not-allowed disabled:opacity-50 ${
         bookmarked ? "text-[#f8f8f8]" : "text-[#f8fafc]"
       }`}
     >
