@@ -36,36 +36,36 @@ export default function ResendVerification({
   }
 
   return (
-    <div className="mt-5">
-      <Button
-        type="button"
-        variant="outline"
-        className="w-full"
-        disabled={isPending || sentRequest || !email.trim()}
-        onClick={handleResend}
-      >
-        {isPending ? (
-          <>
-            <Loader className="mr-2 h-4 w-4 animate-spin" />
-            Requesting email...
-          </>
-        ) : sentRequest ? (
-          <>
-            <Mail className="mr-2 h-4 w-4" />
-            Verification email requested
-          </>
-        ) : (
-          <>
-            <Mail className="mr-2 h-4 w-4" />
-            Resend verification email
-          </>
-        )}
-      </Button>
+   <div className="mt-5">
+  <Button
+    type="button"
+    variant="outline"
+    className="w-full border-[#FE2C55] bg-[#FE2C55] text-white hover:border-[#25F4EE] hover:bg-[#25F4EE] hover:text-black transition-all duration-300"
+    disabled={isPending || sentRequest || !email.trim()}
+    onClick={handleResend}
+  >
+    {isPending ? (
+      <>
+        <Loader className="mr-2 h-4 w-4 animate-spin" />
+        Requesting email...
+      </>
+    ) : sentRequest ? (
+      <>
+        <Mail className="mr-2 h-4 w-4" />
+        Verification email requested
+      </>
+    ) : (
+      <>
+        <Mail className="mr-2 h-4 w-4" />
+        Resend verification email
+      </>
+    )}
+  </Button>
 
-      <p className="mt-2 text-xs leading-5 text-muted-foreground">
-        You can request another verification email if the first one did not
-        arrive. Check your spam or junk folder too.
-      </p>
-    </div>
+  <p className="mt-2 text-xs leading-5 text-muted-foreground">
+    You can request another verification email if the first one did not
+    arrive. Check your spam or junk folder too.
+  </p>
+</div>
   );
 }

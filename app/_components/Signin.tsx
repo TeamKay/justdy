@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Loader, StickyNote } from "lucide-react";
+import { Loader } from "lucide-react";
 import { toast } from "sonner";
 import Cookies from "js-cookie";
 
@@ -221,15 +221,15 @@ export function SigninPage({
   const isSubmitting = loading || isPending;
 
   return (
-    <div className="w-full text-stone-900">
-      <div className="mb-6 text-center">
+    <div className="w-full text-white">
+      <div className="mb-7 text-center">
         
 
-        <h2 className="text-2xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">
+        <h2 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
           Welcome back
         </h2>
 
-        <p className="mt-1.5 text-sm leading-relaxed text-stone-600">
+        <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">
           Log in to continue your learning journey.
         </p>
       </div>
@@ -254,7 +254,7 @@ export function SigninPage({
                       field.onChange(e);
                       setLoginError(null);
                     }}
-                    className="h-11 rounded-[6px_11px_7px_10px] border border-stone-300/90 bg-white/90 text-stone-900 shadow-[inset_0_1px_2px_rgba(0,0,0,0.05)] placeholder:text-stone-400 focus-visible:border-amber-600 focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-amber-400/35"
+                    className="h-12 rounded-xl border border-zinc-700 bg-zinc-900 text-white placeholder:text-zinc-500 focus-visible:border-[#FE2C55] focus-visible:ring-2 focus-visible:ring-[#FE2C55]/25"
                   />
                 </FormControl>
                 <FormMessage />
@@ -277,7 +277,7 @@ export function SigninPage({
                       field.onChange(e);
                       setLoginError(null);
                     }}
-                    className="h-11 rounded-[10px_6px_11px_7px] border border-stone-300/90 bg-white/90 text-stone-900 shadow-[inset_0_1px_2px_rgba(0,0,0,0.05)] placeholder:text-stone-400 focus-visible:border-amber-600 focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-amber-400/35"
+                    className="h-12 rounded-xl border border-zinc-700 bg-zinc-900 text-white placeholder:text-zinc-500 focus-visible:border-[#FE2C55] focus-visible:ring-2 focus-visible:ring-[#FE2C55]/25"
                   />
                 </FormControl>
                 <FormMessage />
@@ -289,7 +289,7 @@ export function SigninPage({
             <div
               role="alert"
               aria-live="polite"
-              className="rounded-[6px_10px_6px_10px] border border-red-500/35 bg-red-100/90 px-3.5 py-2.5 text-sm font-medium text-red-700"
+              className="rounded-xl border border-red-500/40 bg-red-950/50 px-3.5 py-2.5 text-sm font-medium text-red-300"
             >
               {loginError}
             </div>
@@ -298,7 +298,7 @@ export function SigninPage({
           <Button
             type="submit"
             disabled={isSubmitting}
-            className="mt-2 h-11 w-full rounded-[7px_12px_8px_11px] border border-stone-900/20 bg-[#8c9112] font-bold text-white shadow-[2px_3px_0_rgba(28,25,23,0.35)] transition-all hover:-translate-y-0.5 hover:bg-[#787a2c] active:translate-y-0"
+            className="mt-2 h-12 w-full rounded-xl bg-[#FE2C55] font-bold text-white shadow-[3px_3px_0_#25F4EE] transition-all hover:bg-[#e9274d] active:translate-y-px active:shadow-none"
           >
             {isSubmitting ? (
               <span className="flex items-center gap-2">
@@ -312,8 +312,8 @@ export function SigninPage({
         </form>
       </Form>
 
-      <div className="mt-6 border-t border-dashed border-stone-400/35 pt-5">
-        <p className="text-center text-sm text-stone-700">
+      <div className="mt-7 border-t border-zinc-800 pt-5">
+        <p className="text-center text-sm text-zinc-400">
           Don&apos;t have an account?{" "}
           <button
             type="button"
@@ -321,19 +321,19 @@ export function SigninPage({
               setLoginError(null);
               onSwitchToSignup?.();
             }}
-            className="font-extrabold text-stone-950 underline decoration-amber-500 decoration-2 underline-offset-4 transition-colors hover:text-[#6e720b]"
+            className="font-bold text-white underline decoration-[#FE2C55] decoration-2 underline-offset-4 transition-colors hover:text-[#FE2C55]"
           >
             Sign up instead
           </button>
         </p>
 
-        <p className="mt-4 text-[11px] leading-relaxed text-stone-500">
+        <p className="mt-4 text-[11px] leading-relaxed text-zinc-500">
           This site is protected by reCAPTCHA Enterprise and the Google{" "}
           <a
             href="https://policies.google.com/privacy"
             target="_blank"
             rel="noreferrer"
-            className="font-medium text-stone-700 underline underline-offset-2"
+            className="font-medium text-zinc-300 underline underline-offset-2"
           >
             Privacy Policy
           </a>{" "}
@@ -342,7 +342,7 @@ export function SigninPage({
             href="https://policies.google.com/terms"
             target="_blank"
             rel="noreferrer"
-            className="font-medium text-stone-700 underline underline-offset-2"
+            className="font-medium text-zinc-300 underline underline-offset-2"
           >
             Terms of Service
           </a>{" "}

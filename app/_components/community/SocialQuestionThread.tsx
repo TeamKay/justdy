@@ -85,8 +85,15 @@ export default function SocialQuestionThread({
   onOpenChange,
 }: Props) {
   const panelRootRef = useRef<HTMLElement | null>(null);
-  const [question, setQuestion] = useState<QuestionData | null>(null);
-  const [loading, setLoading] = useState(false);
+  const currentPostIdRef = useRef(postId);
+  const [questionState, setQuestionState] = useState<{
+    postId: string;
+    question: QuestionData | null;
+  } | null>(null);
+  const [loadingPostId, setLoadingPostId] = useState<string | null>(null);
+  const question = questionState?.postId === postId ? questionState.question : null;
+  const loading = loadingPostId === postId;
+  const questionRequestIdRef = useRef(0);
   const [localExpanded, setLocalExpanded] = useState(false);
   const expanded = isOpen ?? localExpanded;
 
@@ -128,22 +135,57 @@ export default function SocialQuestionThread({
   const [uploadProgress, setUploadProgress] = useState(0);
 
   const refresh = useCallback(async () => {
-    setLoading(true);
+    const requestId = ++questionRequestIdRef.current;
+    const requestedPostId = postId;
+    setLoadingPostId(requestedPostId);
 
     try {
-      const result = await getSocialQuestion(postId);
+      const result = await getSocialQuestion(requestedPostId);
+
+      // Ignore a response if another refresh has started or this thread
+      // instance has moved on to a different post.
+      if (
+        requestId !== questionRequestIdRef.current ||
+        requestedPostId !== postId
+      ) {
+        return;
+      }
 
       if (result.success) {
-        setQuestion(result.question);
+        setQuestionState({ postId: requestedPostId, question: result.question });
       } else {
-        setQuestion(null);
+        setQuestionState({ postId: requestedPostId, question: null });
         toast.error(result.error);
       }
     } catch {
-      toast.error("Unable to load this question. Please try again.");
+      if (
+        requestId === questionRequestIdRef.current &&
+        requestedPostId === postId
+      ) {
+        toast.error("Unable to load this question. Please try again.");
+      }
     } finally {
-      setLoading(false);
+      if (requestId === questionRequestIdRef.current) {
+        setLoadingPostId((current) =>
+          current === requestedPostId ? null : current,
+        );
+      }
     }
+  }, [postId]);
+
+  useEffect(() => {
+    currentPostIdRef.current = postId;
+  }, [postId]);
+
+  // Draft state is scoped to this question by the parent rendering this
+  // component with key={post.id}. Avoid synchronous setState calls in effects.
+
+  useEffect(() => {
+    // Invalidate pending reads on post switch/unmount. The displayed data is
+    // also keyed by postId above, so old question data cannot flash here.
+    return () => {
+      questionRequestIdRef.current += 1;
+    };
   }, [postId]);
 
   function toggleExpanded() {
@@ -164,10 +206,17 @@ export default function SocialQuestionThread({
   async function toggleHelpful(answerId: string) {
     if (busy || uploading) return;
 
+    const requestedPostId = postId;
+    const requestedAnswerId = answerId;
+
     setBusy(true);
 
     try {
-      const result = await toggleSocialAnswerHelpful(answerId);
+      const result = await toggleSocialAnswerHelpful(requestedAnswerId);
+
+      // A helpful reaction may finish after the user switches question threads.
+      // Keep its response, notification, and refresh scoped to the original post.
+      if (requestedPostId !== currentPostIdRef.current) return;
 
       if (!result.success) {
         toast.error(result.error);
@@ -182,9 +231,13 @@ export default function SocialQuestionThread({
 
       await refresh();
     } catch {
-      toast.error("Unable to update your reaction. Please try again.");
+      if (requestedPostId === currentPostIdRef.current) {
+        toast.error("Unable to update your reaction. Please try again.");
+      }
     } finally {
-      setBusy(false);
+      if (requestedPostId === currentPostIdRef.current) {
+        setBusy(false);
+      }
     }
   }
 
@@ -221,6 +274,7 @@ export default function SocialQuestionThread({
       }
     }
 
+    const requestedPostId = postId;
     setUploading(true);
     setUploadProgress(0);
 
@@ -234,11 +288,13 @@ export default function SocialQuestionThread({
           file,
           purpose: "SOCIAL_ANSWER",
           onProgress: (progress) => {
-            setUploadProgress(
-              Math.round(
-                ((index + progress / 100) / selected.length) * 100,
-              ),
-            );
+            if (requestedPostId === currentPostIdRef.current) {
+              setUploadProgress(
+                Math.round(
+                  ((index + progress / 100) / selected.length) * 100,
+                ),
+              );
+            }
           },
         });
 
@@ -251,6 +307,11 @@ export default function SocialQuestionThread({
         });
       }
 
+      if (requestedPostId !== currentPostIdRef.current) {
+        revokeTemporaryPreviews(uploaded);
+        return;
+      }
+
       update([...current, ...uploaded]);
 
       toast.success(
@@ -259,14 +320,20 @@ export default function SocialQuestionThread({
     } catch (error) {
       revokeTemporaryPreviews(uploaded);
 
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Unable to upload the selected images.",
-      );
+      // A failed upload for a question the user has already left should not
+      // surface an error toast in the newly displayed thread.
+      if (requestedPostId === currentPostIdRef.current) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Unable to upload the selected images.",
+        );
+      }
     } finally {
-      setUploading(false);
-      setUploadProgress(0);
+      if (requestedPostId === currentPostIdRef.current) {
+        setUploading(false);
+        setUploadProgress(0);
+      }
     }
   }
 
@@ -303,14 +370,23 @@ export default function SocialQuestionThread({
       return;
     }
 
+    const requestedPostId = postId;
+    const requestedQuestionId = question.id;
+    const submittedText = answerText;
+    const submittedMedia = [...answerMedia];
+
     setBusy(true);
 
     try {
       const result = await createSocialAnswer({
-        questionId: question.id,
-        content: answerText,
-        mediaIds: answerMedia.map((media) => media.id),
+        questionId: requestedQuestionId,
+        content: submittedText,
+        mediaIds: submittedMedia.map((media) => media.id),
       });
+
+      // The server mutation may complete after the user navigates to another
+      // question. Do not apply its response to that newly displayed thread.
+      if (requestedPostId !== currentPostIdRef.current) return;
 
       if (!result.success) {
         toast.error(result.error);
@@ -318,15 +394,19 @@ export default function SocialQuestionThread({
       }
 
       setAnswerText("");
-      revokeTemporaryPreviews(answerMedia);
+      revokeTemporaryPreviews(submittedMedia);
       setAnswerMedia([]);
 
       toast.success("Your answer has been published.");
       await refresh();
     } catch {
-      toast.error("Unable to publish your answer. Please try again.");
+      if (requestedPostId === currentPostIdRef.current) {
+        toast.error("Unable to publish your answer. Please try again.");
+      }
     } finally {
-      setBusy(false);
+      if (requestedPostId === currentPostIdRef.current) {
+        setBusy(false);
+      }
     }
   }
   
@@ -340,21 +420,30 @@ export default function SocialQuestionThread({
       return;
     }
 
+    const requestedPostId = postId;
+    const requestedAnswerId = answerId;
+    const submittedText = editingText;
+    const submittedMedia = [...editingMedia];
+
     setBusy(true);
 
     try {
       const result = await updateSocialAnswer({
-        answerId,
-        content: editingText,
-        mediaIds: editingMedia.map((media) => media.id),
+        answerId: requestedAnswerId,
+        content: submittedText,
+        mediaIds: submittedMedia.map((media) => media.id),
       });
+
+      // The edit can finish after the user navigates to another question.
+      // Keep its response and UI cleanup scoped to the original thread.
+      if (requestedPostId !== currentPostIdRef.current) return;
 
       if (!result.success) {
         toast.error(result.error);
         return;
       }
 
-      revokeTemporaryPreviews(editingMedia);
+      revokeTemporaryPreviews(submittedMedia);
       setEditingAnswerId(null);
       setEditingText("");
       setEditingMedia([]);
@@ -362,9 +451,13 @@ export default function SocialQuestionThread({
       toast.success("Your answer has been updated.");
       await refresh();
     } catch {
-      toast.error("Unable to update your answer. Please try again.");
+      if (requestedPostId === currentPostIdRef.current) {
+        toast.error("Unable to update your answer. Please try again.");
+      }
     } finally {
-      setBusy(false);
+      if (requestedPostId === currentPostIdRef.current) {
+        setBusy(false);
+      }
     }
   }
 
@@ -373,36 +466,54 @@ export default function SocialQuestionThread({
       return;
     }
 
+    const requestedPostId = postId;
+    const requestedAnswerId = answerId;
+
     setBusy(true);
 
     try {
-      const result = await deleteSocialAnswer(answerId);
+      const result = await deleteSocialAnswer(requestedAnswerId);
+
+      // A delete may resolve after navigating to another question thread.
+      // Do not let its result or cleanup affect the newly displayed thread.
+      if (requestedPostId !== currentPostIdRef.current) return;
 
       if (!result.success) {
         toast.error(result.error);
         return;
       }
 
-      if (editingAnswerId === answerId) {
+      if (editingAnswerId === requestedAnswerId) {
         cancelEdit();
       }
 
       toast.success("Answer removed.");
       await refresh();
     } catch {
-      toast.error("Unable to remove this answer. Please try again.");
+      if (requestedPostId === currentPostIdRef.current) {
+        toast.error("Unable to remove this answer. Please try again.");
+      }
     } finally {
-      setBusy(false);
+      if (requestedPostId === currentPostIdRef.current) {
+        setBusy(false);
+      }
     }
   }
 
   async function acceptAnswer(answerId: string) {
     if (busy || uploading) return;
 
+    const requestedPostId = postId;
+    const requestedAnswerId = answerId;
+
     setBusy(true);
 
     try {
-      const result = await acceptSocialAnswer(answerId);
+      const result = await acceptSocialAnswer(requestedAnswerId);
+
+      // Acceptance may finish after the user switches question threads.
+      // Keep its response, toast, and refresh scoped to the original post.
+      if (requestedPostId !== currentPostIdRef.current) return;
 
       if (!result.success) {
         toast.error(result.error);
@@ -412,19 +523,30 @@ export default function SocialQuestionThread({
       toast.success("Answer accepted.");
       await refresh();
     } catch {
-      toast.error("Unable to accept this answer. Please try again.");
+      if (requestedPostId === currentPostIdRef.current) {
+        toast.error("Unable to accept this answer. Please try again.");
+      }
     } finally {
-      setBusy(false);
+      if (requestedPostId === currentPostIdRef.current) {
+        setBusy(false);
+      }
     }
   }
 
   async function reopenQuestion() {
     if (!question || busy || uploading) return;
 
+    const requestedPostId = postId;
+    const requestedQuestionId = question.id;
+
     setBusy(true);
 
     try {
-      const result = await reopenSocialQuestion(question.id);
+      const result = await reopenSocialQuestion(requestedQuestionId);
+
+      // Reopening may finish after the user switches question threads.
+      // Keep its response, toast, and refresh scoped to the original post.
+      if (requestedPostId !== currentPostIdRef.current) return;
 
       if (!result.success) {
         toast.error(result.error);
@@ -434,9 +556,13 @@ export default function SocialQuestionThread({
       toast.success("Question reopened.");
       await refresh();
     } catch {
-      toast.error("Unable to reopen this question. Please try again.");
+      if (requestedPostId === currentPostIdRef.current) {
+        toast.error("Unable to reopen this question. Please try again.");
+      }
     } finally {
-      setBusy(false);
+      if (requestedPostId === currentPostIdRef.current) {
+        setBusy(false);
+      }
     }
   }
 
@@ -451,7 +577,7 @@ function renderImagePicker(
       {showPickerButton && (
         <label
           htmlFor={inputId}
-          className={`inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#182630]/90 px-3 py-2 text-xs font-bold text-[#D5DEDF] transition hover:border-[#8AD7C5]/45 hover:bg-[#243641] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8AD7C5] ${
+          className={`inline-flex items-center gap-2 rounded-lg border border-[#333333] bg-[#202020]/90 px-3 py-2 text-xs font-bold text-[#D4D4D8] transition hover:border-[#3987FF]/45 hover:bg-[#292929] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3987FF] ${
             busy ||
             uploading ||
             media.length >= MAX_ANSWER_IMAGES
@@ -488,20 +614,20 @@ function renderImagePicker(
 
       {uploading && (
         <div className="space-y-1">
-          <div className="flex items-center justify-between text-xs text-[#C4CDD0]">
+          <div className="flex items-center justify-between text-xs text-[#A1A1AA]">
             <span>Uploading images…</span>
             <span>{uploadProgress}%</span>
           </div>
 
           <div
-            className="h-1.5 overflow-hidden rounded-full bg-white/10"
+            className="h-1.5 overflow-hidden rounded-full bg-[#292929]"
             role="progressbar"
             aria-valuenow={uploadProgress}
             aria-valuemin={0}
             aria-valuemax={100}
           >
             <div
-              className="h-full rounded-full bg-[#8AD7C5] transition-all"
+              className="h-full rounded-full bg-[#3987FF] transition-all"
               style={{ width: `${uploadProgress}%` }}
             />
           </div>
@@ -521,7 +647,7 @@ function renderImagePicker(
                 fill
                 unoptimized
                 sizes="80px"
-                className="rounded-lg border border-white/20 object-cover shadow-md shadow-black/25"
+                className="rounded-lg border border-[#333333] object-cover shadow-md shadow-black/25"
               />
 
               <button
@@ -554,7 +680,7 @@ function renderImagePicker(
             href={item.url}
             target="_blank"
             rel="noreferrer"
-            className="relative block h-28 w-28 overflow-hidden rounded-lg border border-white/15 bg-[#0B121A]/90 shadow-md shadow-black/25"
+            className="relative block h-28 w-28 overflow-hidden rounded-lg border border-[#333333] bg-[#0B0B0B]/90 shadow-md shadow-black/25"
             aria-label={`Open image ${item.fileName}`}
           >
             <Image
@@ -581,7 +707,7 @@ function renderImagePicker(
         onClick={toggleExpanded}
         aria-expanded={expanded}
         aria-controls={`answers-${postId}`}
-        className="col-start-5 row-start-1 inline-flex min-h-9 max-w-full shrink-0 items-center justify-self-end gap-1.5 whitespace-nowrap rounded-lg bg-[#495654] px-2.5 py-2 text-[11px] font-extrabold !text-white shadow-[0_2px_5px_rgba(0,0,0,0.18)] transition hover:bg-[#10685F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8AD7C5] sm:gap-2 sm:px-3 sm:text-xs"
+        className="col-start-5 row-start-1 inline-flex min-h-9 max-w-full shrink-0 items-center justify-self-end gap-1.5 whitespace-nowrap rounded-lg bg-[#252525] px-2.5 py-2 text-[11px] font-extrabold !text-white shadow-[0_2px_5px_rgba(0,0,0,0.18)] transition hover:bg-[#2563EB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3987FF] sm:gap-2 sm:px-3 sm:text-xs"
       >
         <MessageSquareText className="h-4 w-4 text-white" />
         {expanded
@@ -596,30 +722,30 @@ function renderImagePicker(
           id={`answers-${postId}`}
           aria-label="Question answers"
           aria-busy={loading || busy || uploading}
-          className="col-start-1 col-span-full row-start-2 mt-2 w-full min-w-0 space-y-3 overflow-hidden rounded-xl border border-[#8A7951]/35 bg-[#17232B] bg-cover bg-center p-2.5 text-[#F1F0EC] shadow-lg shadow-black/20 sm:space-y-4 sm:p-4"
+          className="col-start-1 col-span-full row-start-2 mt-2 w-full min-w-0 space-y-3 overflow-hidden rounded-xl border border-[#292929]/35 bg-[#141414] bg-cover bg-center p-2.5 text-[#F3F4F6] shadow-lg shadow-black/20 sm:space-y-4 sm:p-4"
           style={{
-            backgroundImage: "linear-gradient(rgba(13, 18, 25, 0.48), rgba(13, 18, 25, 0.56)), url('/images/justdy-chalkboard-background.webp')",
+            backgroundImage: "linear-gradient(rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0.86)), url('/images/justdy-chalkboard-background.webp')",
           }}
         >
-          <div className="border-b border-white/10 pb-3">
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#8AD7C5]">Structured solutions</p>
-            <h3 className="text-base font-extrabold text-[#F7F4E9]">Answers to this question</h3>
-            <p className="mt-1 text-xs leading-5 text-[#C4CDD0]">Share a complete solution, show your working, or explain each step.</p>
+          <div className="border-b border-[#292929] pb-3">
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#3987FF]">Structured solutions</p>
+            <h3 className="text-base font-extrabold text-[#F3F4F6]">Answers to this question</h3>
+            <p className="mt-1 text-xs leading-5 text-[#A1A1AA]">Share a complete solution, show your working, or explain each step.</p>
           </div>
       {expanded && loading && (
-        <div role="status" aria-live="polite" className="mt-3 flex items-center gap-2 text-xs font-medium text-[#D0D7D9]">
+        <div role="status" aria-live="polite" className="mt-3 flex items-center gap-2 text-xs font-medium text-[#A1A1AA]">
           <Loader2 className="h-4 w-4 animate-spin" />
           Loading answers…
         </div>
       )}
 
       {expanded && !loading && !question && (
-        <p className="mt-3 rounded-xl border border-white/10 bg-[#101923]/85 p-4 text-sm text-[#E5E9E8]">
+        <p className="mt-3 rounded-xl border border-[#292929] bg-[#141414]/85 p-4 text-sm text-[#D4D4D8]">
           Question details are currently unavailable. Try again.
           <button
             type="button"
             onClick={() => void refresh()}
-            className="ml-2 font-bold text-[#8AD7C5] underline"
+            className="ml-2 font-bold text-[#3987FF] underline"
           >
             Retry
           </button>
@@ -634,7 +760,7 @@ function renderImagePicker(
                 type="button"
                 onClick={() => void reopenQuestion()}
                 disabled={busy || uploading}
-                className="inline-flex items-center gap-1.5 rounded-md bg-[#E9F3E5] px-2.5 py-1.5 text-xs font-bold text-[#28613B] hover:bg-[#DCEED7] disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-md bg-[#17365C] px-2.5 py-1.5 text-xs font-bold text-[#DCEBFF] hover:bg-[#1F3B5B] disabled:opacity-50"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Reopen question
@@ -643,14 +769,14 @@ function renderImagePicker(
           </div>
 
           <div className="mt-3 flex min-w-0 items-center justify-between gap-2 sm:mt-4">
-            <h4 className="flex items-center gap-2 text-sm font-extrabold text-[#F1F0EC]">
-              <MessageSquareText className="h-4 w-4 text-[#8AD7C5]" />
+            <h4 className="flex items-center gap-2 text-sm font-extrabold text-[#F3F4F6]">
+              <MessageSquareText className="h-4 w-4 text-[#3987FF]" />
               Answers ({question.answers.length})
             </h4>
           </div>
 
           {question.answers.length === 0 ? (
-            <p className="mt-3 rounded-xl border border-dashed border-white/20 bg-[#101923]/85 px-4 py-4 text-sm text-[#D0D7D9]">
+            <p className="mt-3 rounded-xl border border-dashed border-[#333333] bg-[#141414]/85 px-4 py-4 text-sm text-[#A1A1AA]">
               No answers yet. Be the first to help.
             </p>
           ) : (
@@ -660,8 +786,8 @@ function renderImagePicker(
                   key={answer.id}
                   className={`relative overflow-hidden rounded-xl border p-3.5 shadow-[0_5px_16px_rgba(0,0,0,0.18)] ${
                     answer.isAccepted
-                      ? "border-[#65B99C]/45 bg-[#12352F]/90"
-                      : "border-white/10 bg-[#101923]/90"
+                      ? "border-[#3987FF]/45 bg-[#101F33]/90"
+                      : "border-[#292929] bg-[#141414]/90"
                   }`}
                 >
                   <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
@@ -673,28 +799,28 @@ function renderImagePicker(
                           width={32}
                           height={32}
                           unoptimized
-                          className="h-8 w-8 shrink-0 rounded-full border border-white/10 object-cover"
+                          className="h-8 w-8 shrink-0 rounded-full border border-[#292929] object-cover"
                         />
                       ) : (
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/10 bg-[#8AD7C5]/15 text-xs font-extrabold text-[#8AD7C5]">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#292929] bg-[#3987FF]/15 text-xs font-extrabold text-[#3987FF]">
                           {(answer.author.socialProfile?.displayName || answer.author.name || "J").slice(0, 1).toUpperCase()}
                         </span>
                       )}
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-extrabold text-[#F1F0EC]">
+                        <p className="truncate text-xs font-extrabold text-[#F3F4F6]">
                           {answer.author.socialProfile?.displayName ||
                             answer.author.name ||
                             "Justdy member"}
                         </p>
                         {answer.author.socialProfile?.username && (
-                          <p className="truncate text-[10px] text-[#B8C1C7]">
+                          <p className="truncate text-[10px] text-[#A1A1AA]">
                             @{answer.author.socialProfile.username}
                           </p>
                         )}
                       </div>
 
                       {answer.isAccepted && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-[#65B99C]/35 bg-[#1C5A4B]/35 px-2 py-1 text-[10px] font-bold text-[#A7E8D1]">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#3987FF]/35 bg-[#17365C]/35 px-2 py-1 text-[10px] font-bold text-[#7DB2FF]">
                           <CheckCircle2 className="h-3 w-3" />
                           Accepted answer
                         </span>
@@ -723,7 +849,7 @@ function renderImagePicker(
                         maxLength={5000}
                         rows={4}
                         disabled={busy || uploading}
-                        className="w-full rounded-lg border border-white/15 bg-[#0B121A]/90 p-3 text-sm leading-6 text-[#F1F0EC] outline-none placeholder:text-[#AEB8BC] shadow-inner shadow-black/20 focus:border-[#8AD7C5]/70 focus:ring-2 focus:ring-[#8AD7C5]/15 disabled:opacity-60"
+                        className="w-full rounded-lg border border-[#333333] bg-[#0B0B0B]/90 p-3 text-sm leading-6 text-[#F3F4F6] outline-none placeholder:text-[#8F8F98] shadow-inner shadow-black/20 focus:border-[#3987FF]/70 focus:ring-2 focus:ring-[#3987FF]/15 disabled:opacity-60"
                       />
 
                       {renderImagePicker(
@@ -741,7 +867,7 @@ function renderImagePicker(
                             uploading ||
                             !editingText.trim()
                           }
-                          className="rounded-lg bg-[#237D70] px-3 py-2 text-xs font-bold text-white shadow-sm disabled:opacity-50"
+                          className="rounded-lg bg-[#2563EB] px-3 py-2 text-xs font-bold text-white shadow-sm disabled:opacity-50"
                         >
                           {busy ? "Saving…" : "Save edit"}
                         </button>
@@ -750,7 +876,7 @@ function renderImagePicker(
                           type="button"
                           onClick={cancelEdit}
                           disabled={busy || uploading}
-                          className="rounded-lg border border-white/15 bg-[#182630]/90 px-3 py-2 text-xs font-bold text-[#D5DEDF] transition hover:bg-[#243641] hover:text-white disabled:opacity-50"
+                          className="rounded-lg border border-[#333333] bg-[#202020]/90 px-3 py-2 text-xs font-bold text-[#D4D4D8] transition hover:bg-[#292929] hover:text-white disabled:opacity-50"
                         >
                           Cancel
                         </button>
@@ -758,7 +884,7 @@ function renderImagePicker(
                     </div>
                   ) : (
                     <>
-                      <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-[#E5E9E8]">
+                      <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-[#D4D4D8]">
                         {answer.content}
                       </p>
 
@@ -766,7 +892,7 @@ function renderImagePicker(
                     </>
                   )}
 
-                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/10 pt-2.5">
+                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#292929] pt-2.5">
                     {answer.canHelpful && (
                       <button
                         type="button"
@@ -775,8 +901,8 @@ function renderImagePicker(
                         aria-pressed={answer.isHelpful}
                         className={`inline-flex items-center gap-1.5 text-xs font-bold transition-colors disabled:opacity-50 ${
                           answer.isHelpful
-                            ? "text-[#8AD7C5]"
-                            : "text-[#B8C1C7] hover:text-[#8AD7C5]"
+                            ? "text-[#3987FF]"
+                            : "text-[#A1A1AA] hover:text-[#3987FF]"
                         }`}
                       >
                         <Lightbulb
@@ -800,7 +926,7 @@ function renderImagePicker(
                             );
                           }}
                           disabled={busy || uploading}
-                          className="text-xs font-bold text-[#8AD7C5] hover:underline disabled:opacity-50"
+                          className="text-xs font-bold text-[#3987FF] hover:underline disabled:opacity-50"
                         >
                           Edit
                         </button>
@@ -823,7 +949,7 @@ function renderImagePicker(
                         type="button"
                         onClick={() => void acceptAnswer(answer.id)}
                         disabled={busy || uploading}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#167D6B] px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#116858] disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#2563EB] px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#1D4ED8] disabled:opacity-50"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         Accept answer
@@ -838,11 +964,11 @@ function renderImagePicker(
          {canParticipate && question.status === "OPEN" && (
             <form
               onSubmit={submitAnswer}
-              className="mt-4 flex min-w-0 flex-col rounded-xl border border-white/10 bg-[#101923]/80 p-3 text-[#F1F0EC] shadow-lg shadow-black/20 sm:mt-5 sm:p-4"
+              className="mt-4 flex min-w-0 flex-col rounded-xl border border-[#292929] bg-[#141414]/80 p-3 text-[#F3F4F6] shadow-lg shadow-black/20 sm:mt-5 sm:p-4"
             >
               <label
                 htmlFor={`answer-${postId}`}
-                className="mb-3 block text-sm font-extrabold text-[#F1F0EC]"
+                className="mb-3 block text-sm font-extrabold text-[#F3F4F6]"
               >
                 Submit a solution
               </label>
@@ -855,7 +981,7 @@ function renderImagePicker(
                 rows={3}
                 placeholder="Explain your answer clearly. Show your working where helpful…"
                 disabled={busy || uploading}
-                className="w-full rounded-lg border border-white/15 bg-[#0B121A]/90 p-3.5 text-sm leading-6 text-[#F1F0EC] outline-none placeholder:text-[#AEB8BC] shadow-inner shadow-black/20 focus:border-[#8AD7C5]/70 focus:ring-2 focus:ring-[#8AD7C5]/15 disabled:opacity-60"
+                className="w-full rounded-lg border border-[#333333] bg-[#0B0B0B]/90 p-3.5 text-sm leading-6 text-[#F3F4F6] outline-none placeholder:text-[#8F8F98] shadow-inner shadow-black/20 focus:border-[#3987FF]/70 focus:ring-2 focus:ring-[#3987FF]/15 disabled:opacity-60"
               />
 
               {/* Selected image previews */}
@@ -873,7 +999,7 @@ function renderImagePicker(
                 {/* Image picker button on the left */}
                 <label
                   htmlFor={`answer-images-${postId}`}
-                  className={`inline-flex shrink-0 items-center gap-2 rounded-lg border border-white/15 bg-[#182630]/90 px-3 py-2 text-xs font-bold text-[#D5DEDF] transition hover:border-[#8AD7C5]/45 hover:bg-[#243641] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8AD7C5] ${
+                  className={`inline-flex shrink-0 items-center gap-2 rounded-lg border border-[#333333] bg-[#202020]/90 px-3 py-2 text-xs font-bold text-[#D4D4D8] transition hover:border-[#3987FF]/45 hover:bg-[#292929] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3987FF] ${
                     busy ||
                     uploading ||
                     answerMedia.length >= MAX_ANSWER_IMAGES
@@ -889,7 +1015,7 @@ function renderImagePicker(
                 <button
                   type="submit"
                   disabled={busy || uploading || !answerText.trim()}
-                  className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-[#147D72] px-5 py-3 text-sm font-extrabold text-white shadow-[0_4px_12px_rgba(20,125,114,0.25)] transition hover:bg-[#10685F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8AD7C5] disabled:cursor-not-allowed disabled:bg-[#52615F] disabled:text-[#E0E7E4] disabled:opacity-100"
+                  className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-[#2563EB] px-5 py-3 text-sm font-extrabold text-white shadow-[0_4px_12px_rgba(20,125,114,0.25)] transition hover:bg-[#2563EB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3987FF] disabled:cursor-not-allowed disabled:bg-[#333333] disabled:text-[#E0E7E4] disabled:opacity-100"
                 >
                   {busy ? (
                     <Loader2 className="h-4 w-4 animate-spin" />

@@ -139,22 +139,22 @@ export default function SocialPostReactions({
           disabled={pending || (isAuthenticated && !canParticipate)}
           aria-label="Choose a reaction"
           aria-expanded={menuOpen}
-          className="flex h-10 items-center gap-2 rounded-lg px-2 transition hover:bg-[#ced68ce7]"
+          className="flex h-10 items-center gap-2 rounded-lg border border-transparent px-2 text-[#F3F4F6] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3987FF] disabled:cursor-not-allowed disabled:opacity-50 hover:border-[#292929] hover:bg-[#191919]"
         >
           <CurrentIcon
             className={`h-5 w-5 ${
-              reaction ? "text-[#ffffff]" : "text-[#ffffff]"
+              reaction ? "text-[#7DB2FF]" : "text-[#A1A1AA]"
             }`}
           />
 
-          <span className="text-sm font-medium text-[#F1F0EC]">
+          <span className="text-sm font-medium tabular-nums text-[#F1F0EC]">
             ({count})
           </span>
         </button>
 
         {menuOpen && (
           <div
-            className="absolute bottom-full left-0 z-30 mb-2 flex items-center gap-1 rounded-xl border border-[#8AD7C5]/35 bg-[#000000] p-1.5 shadow-xl shadow-black/50 backdrop-blur-md"
+            className="absolute bottom-full left-0 z-30 mb-2 flex items-center gap-1 rounded-xl border border-[#333333] bg-[#141414] p-1.5 shadow-xl shadow-black/50 backdrop-blur-md"
           >
             {reactionOptions.map((option) => {
               const Icon = option.icon;
@@ -169,16 +169,16 @@ export default function SocialPostReactions({
                   aria-pressed={selected}
                   disabled={pending}
                   onClick={() => handleReaction(option.type)}
-                  className={`flex h-10 w-10 items-center justify-center rounded-lg transition-all duration-150 ${
+                  className={`flex h-10 w-10 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3987FF] disabled:cursor-not-allowed disabled:opacity-50 ${
                     selected
-                      ? "bg-[#cfdfdb] shadow-xs"
-                      : "bg-white/20 hover:-translate-y-0.5 hover:bg-white/20"
+                      ? "bg-[#17345B] ring-1 ring-[#3987FF]/60"
+                      : "bg-[#202020] hover:bg-[#292929]"
                   }`}
                 >
                   <Icon
                     className="h-5 w-5 shrink-0 stroke-[2.25]"
-                    stroke={selected ? "#08221D" : "#FFFFFF"}
-                    color={selected ? "#08221D" : "#FFFFFF"}
+                    stroke={selected ? "#7DB2FF" : "#F3F4F6"}
+                    color={selected ? "#7DB2FF" : "#F3F4F6"}
                   />
                 </button>
               );
@@ -190,7 +190,7 @@ export default function SocialPostReactions({
       {!isAuthenticated && (
         <Link
           href="/auth?mode=signin"
-          className="text-xs font-semibold text-[#381ba1] hover:underline"
+          className="text-xs font-semibold text-[#7DB2FF] hover:text-[#3987FF] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3987FF]"
         >
           Sign in to react
         </Link>

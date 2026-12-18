@@ -85,12 +85,12 @@ const ACCEPTED_TYPES = [
 ];
 
 const STORY_PAPERS = [
-  "#202530", // Slate blue
-  "#1C292B", // Deep teal
-  "#25212F", // Dark lavender
-  "#242831", // Charcoal
-  "#202530",
-  "#1C292B",
+  "#17202D", // Deep blue charcoal
+  "#191D27", // Neutral charcoal
+  "#1B202B", // Slate charcoal
+  "#171B22", // Near-black graphite
+  "#17202D",
+  "#191D27",
 ];
 
 const STORY_ROTATIONS = [
@@ -464,9 +464,9 @@ useEffect(() => {
             <Link
               href="/daily-challenge"
               aria-label="Daily Challenge is ready. Join now."
-              className="group inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#E6C96F]/45 bg-[#392B45]/90 px-2.5 py-1 text-[9px] font-bold text-[#F7E8A9] shadow-sm transition hover:bg-[#50385D] sm:gap-2 sm:px-3 sm:text-[10px]"
+              className="group inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#3987FF]/35 bg-[#101B2B] px-2.5 py-1 text-[9px] font-bold text-[#B9D5FF] shadow-sm transition-colors hover:bg-[#17263B] sm:gap-2 sm:px-3 sm:text-[10px]"
             >
-              <Trophy className="h-3.5 w-3.5 text-[#F4D477]" />
+              <Trophy className="h-3.5 w-3.5 text-[#7DB2FF]" />
               <span>Challenge ready</span>
               <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
             </Link>
@@ -498,14 +498,14 @@ useEffect(() => {
               setComposerOpen(true);
             }}
             aria-label="Create a Story"
-            className="group relative h-[142px] w-[100px] shrink-0 snap-start text-left transition duration-200 hover:-translate-y-1 sm:h-[158px] sm:w-[112px]"
+            className="group relative h-[142px] w-[100px] shrink-0 snap-start text-left sm:h-[158px] sm:w-[112px]"
           >
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute -top-1.5 left-1/2 z-20 h-3.5 w-11 -translate-x-1/2 -rotate-2 bg-[#3987FF]/55 shadow-sm"
+              className="pointer-events-none absolute -top-1.5 left-1/2 z-20 h-3.5 w-11 -translate-x-1/2 -rotate-2 bg-[#3987FF]/45 shadow-sm"
             />
             <span
-              className="absolute inset-0 rotate-[-1deg] bg-[#3987FF] p-[5px] shadow-[0_9px_20px_rgba(0,0,0,.4)] transition group-hover:rotate-0"
+              className="absolute inset-0 rotate-[-1deg] bg-[#3987FF] p-[5px] shadow-[0_9px_20px_rgba(0,0,0,.4)] "
               style={{ clipPath: VIEWER_NOTE_CLIP }}
             >
               <span className="relative block h-full w-full overflow-hidden bg-[#202530]" style={{ clipPath: VIEWER_NOTE_CLIP }}>
@@ -516,7 +516,7 @@ useEffect(() => {
                     fill
                     sizes="112px"
                     unoptimized
-                    className="object-cover opacity-75 transition duration-300 group-hover:scale-105"
+                    className="object-cover opacity-75 "
                   />
                 ) : (
                   <span className="absolute inset-0 flex items-center justify-center text-3xl font-black text-[#DCE8FF]">
@@ -552,10 +552,10 @@ useEffect(() => {
                   type="button"
                   onClick={() => openStory(group.latest.id)}
                   aria-label={`View ${name}'s Story`}
-                  className={`group relative h-[142px] w-[100px] shrink-0 snap-start text-left transition duration-200 hover:-translate-y-1 sm:h-[158px] sm:w-[112px] ${tilt}`}
+                  className={`group relative h-[142px] w-[100px] shrink-0 snap-start text-left sm:h-[158px] sm:w-[112px] ${tilt}`}
                 >
                   <span
-                    className={`absolute inset-0 p-[5px] shadow-[0_9px_20px_rgba(0,0,0,.4)] transition group-hover:rotate-0 ${group.hasUnseen ? "ring-1 ring-[#3987FF]/50" : "opacity-90"}`}
+                    className={`absolute inset-0 p-[5px] shadow-[0_9px_20px_rgba(0,0,0,.4)]  ${group.hasUnseen ? "ring-1 ring-[#3987FF]/50" : "opacity-90"}`}
                     style={{ backgroundColor: paper, clipPath: VIEWER_NOTE_CLIP }}
                   >
                     <span className="relative block h-full w-full overflow-hidden bg-[#202530]" style={{ clipPath: VIEWER_NOTE_CLIP }}>
@@ -569,7 +569,7 @@ useEffect(() => {
                           fill
                           sizes="112px"
                           unoptimized
-                          className="object-cover transition duration-300 group-hover:scale-105"
+                          className="object-cover "
                           onError={(event) => {
                             event.currentTarget.style.display = "none";
                           }}
@@ -583,7 +583,7 @@ useEffect(() => {
                           playsInline
                           preload="metadata"
                           aria-hidden="true"
-                          className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                          className="absolute inset-0 h-full w-full object-cover "
                           onError={(event) => {
                             event.currentTarget.style.display = "none";
                           }}
@@ -625,7 +625,7 @@ useEffect(() => {
             aria-labelledby="story-composer-title"
             className="relative max-h-[100dvh] w-full max-w-lg overflow-y-auto border border-white/10 bg-[#171A21] p-4 text-[#F4F6FA] shadow-2xl sm:max-h-[92dvh] sm:rounded-2xl sm:p-6"
           >
-            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#3987FF] via-[#8AD7C5] to-[#3987FF]" />
+            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#3987FF] via-[#7DB2FF] to-[#3987FF]" />
 
             <div className="mb-5 flex items-center justify-between gap-3 pt-2">
               <div>
@@ -663,7 +663,7 @@ useEffect(() => {
               {previewUrl && selectedFile ? (
                 <div className="relative mx-auto flex h-44 w-44 items-center justify-center">
                   <div
-                    className="relative flex h-full w-full items-center justify-center bg-[#F8E9A8] p-1.5 drop-shadow-xl"
+                    className="relative flex h-full w-full items-center justify-center bg-[#3987FF] p-1.5 drop-shadow-xl"
                     style={{ clipPath: SCRAMBLED_CIRCLE_CLIP }}
                   >
                     <div className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-[#10171D]">
@@ -733,7 +733,7 @@ useEffect(() => {
                   rows={3}
                   maxLength={500}
                   placeholder="Share what you're learning…"
-                  className="w-full resize-none rounded-xl border border-white/10 bg-[#202530] px-3 py-3 text-sm text-[#F4F6FA] outline-none placeholder:text-[#8993A4] focus:ring-2 focus:ring-[#3987FF]/50"
+                  className="w-full resize-none rounded-xl border border-white/10 bg-[#202530] px-3 py-3 text-sm text-[#F4F6FA] outline-none placeholder:text-[#8993A4] focus:ring-2 focus:ring-[#3987FF]/60"
                 />
 
                 <p className="mt-1 text-right text-[10px] text-[#9DA6B5]">
@@ -755,7 +755,7 @@ useEffect(() => {
                   onChange={(event) =>
                     setVisibility(event.target.value as Visibility)
                   }
-                  className="min-h-11 w-full rounded-xl border border-white/15 bg-[#1C2C34] px-3 text-sm text-white outline-none focus:border-[#3987FF]"
+                  className="min-h-11 w-full rounded-xl border border-white/15 bg-[#171B22] px-3 text-sm text-white outline-none focus:border-[#3987FF]"
                 >
                   <option value="PUBLIC">Everyone</option>
                   <option value="FOLLOWERS">Followers</option>
@@ -841,9 +841,9 @@ useEffect(() => {
             role="dialog"
             aria-modal="true"
             aria-labelledby="story-signin-title"
-            className="relative w-full max-w-sm overflow-hidden rounded-2xl border border-[#D6B85F]/30 bg-[#17251F] p-6 text-[#F4F6FA] shadow-2xl"
+            className="relative w-full max-w-sm overflow-hidden rounded-2xl border border-[#3987FF]/25 bg-[#141414] p-6 text-[#F4F6FA] shadow-2xl"
           >
-            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#3987FF] via-[#8AD7C5] to-[#3987FF]" />
+            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#3987FF] via-[#7DB2FF] to-[#3987FF]" />
 
             <button
               type="button"
@@ -921,7 +921,7 @@ useEffect(() => {
             clipPath: VIEWER_NOTE_CLIP,
             backgroundColor: viewerPaper,
             backgroundImage:
-              "linear-gradient(to bottom, rgba(255,255,255,0.35), rgba(0,0,0,0.04))",
+              "linear-gradient(to bottom, rgba(255,255,255,0.04), rgba(0,0,0,0.18))",
           }}
         >
           {/* Sticky note header */}
@@ -993,7 +993,7 @@ useEffect(() => {
 
           {/* Sticky note caption */}
           {activeStory.caption && (
-            <div className="mt-3.5 rounded-lg border border-dashed border-white/15 bg-[#3987FF]/25 px-3.5 py-2.5 text-sm font-medium leading-relaxed text-[#F4F6FA]">
+            <div className="mt-3.5 rounded-lg border border-dashed border-white/15 bg-[#101B2B] px-3.5 py-2.5 text-sm font-medium leading-relaxed text-[#F4F6FA]">
               {activeStory.caption}
             </div>
           )}

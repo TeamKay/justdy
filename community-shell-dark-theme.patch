@@ -1,0 +1,35 @@
+*** Begin Patch
+*** Update File: app/_components/community/CommunityShell.tsx
+@@
+       <style jsx global>{`
++        /* Justdy dark social theme: soften the old yellow/teal notebook chrome */
++        header {
++          border-color: rgba(255, 255, 255, 0.08) !important;
++        }
++        header .bg-[#000000] {
++          background-color: #0b0d12 !important;
++        }
++        header [class*="border-[#FDE047]"],
++        header [class*="border-[#FEF08A]"] {
++          border-color: rgba(255, 255, 255, 0.12) !important;
++        }
++        header [class*="bg-[#FEF08A]"],
++        header [class*="bg-[#FDE047]"] {
++          background-color: rgba(255, 255, 255, 0.06) !important;
++        }
++        header [class*="text-[#FEF08A]"],
++        header [class*="text-[#FDE047]"] {
++          color: #78b0ff !important;
++        }
++        header [class*="border-t-[#FEF08A]"] {
++          border-top-color: rgba(120, 176, 255, 0.5) !important;
++        }
++        header input::placeholder {
++          color: #8993a4 !important;
++        }
++        header input:focus {
++          --tw-ring-color: rgba(57, 135, 255, 0.25);
++        }
++
+         @keyframes daily-challenge-pulse {
+*** End Patch

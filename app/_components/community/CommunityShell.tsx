@@ -13,6 +13,7 @@ import {
   GraduationCap,
   Home,
   Menu,
+  MessageCircle,
   Plus,
   PlusCircle,
   ShoppingBag,
@@ -24,7 +25,7 @@ import {
   Trophy,
 } from "lucide-react";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 const navigation = [
   { label: "Tutoring", href: "/tutoring", icon: GraduationCap },
@@ -37,6 +38,32 @@ function isActive(pathname: string, href: string) {
   }
 
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+type FeedSearchSuggestion = {
+  id: string;
+  title: string;
+  subtitle: string;
+  query: string;
+};
+
+type CommunityFeedSearchContextValue = {
+  feedSearch: string;
+  setFeedSearch: (value: string) => void;
+  feedSearchInputRef: React.RefObject<HTMLInputElement | null>;
+  feedSearchSuggestions: FeedSearchSuggestion[];
+  setFeedSearchSuggestions: (items: FeedSearchSuggestion[]) => void;
+};
+
+const CommunityFeedSearchContext =
+  createContext<CommunityFeedSearchContextValue | null>(null);
+
+export function useCommunityFeedSearch() {
+  const context = useContext(CommunityFeedSearchContext);
+  if (!context) {
+    throw new Error("useCommunityFeedSearch must be used within CommunityShell");
+  }
+  return context;
 }
 
 export default function CommunityShell({
@@ -54,14 +81,18 @@ export default function CommunityShell({
   const isProfilePage = pathname.startsWith("/profile/");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [feedSearch, setFeedSearch] = useState("");
+  const feedSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const [feedSearchSuggestions, setFeedSearchSuggestions] = useState<FeedSearchSuggestion[]>([]);
+  const [searchSuggestionsOpen, setSearchSuggestionsOpen] = useState(false);
   const [mobileChromeVisible, setMobileChromeVisible] = useState(true);
   const [dailyChallengeStatus, setDailyChallengeStatus] = useState<{
     userId: string;
     status: "available" | "empty" | "unknown";
   } | null>(null);
 
-  // On mobile, hide the top header and floating navigation while scrolling
-  // upward; reveal both while scrolling downward. Keep them visible at page top.
+  // On mobile, hide the header while scrolling down and reveal it while scrolling up.
+  // Keep it visible at the top of the page.
   useEffect(() => {
     let previousScrollY = Math.max(
       window.scrollY,
@@ -81,9 +112,8 @@ export default function CommunityShell({
       if (currentScrollY <= 24) {
         setMobileChromeVisible(true);
       } else if (Math.abs(delta) >= 4) {
-        // Hide the header and floating navigation while scrolling upward;
-        // reveal them while scrolling downward.
-        setMobileChromeVisible(delta > 0);
+        // Hide the header while scrolling down; reveal it while scrolling up.
+        setMobileChromeVisible(delta < 0);
       }
 
       previousScrollY = currentScrollY;
@@ -431,56 +461,54 @@ useEffect(() => {
 
   const displayedProfileImage = profileImage || userImage;
 
-const DesktopDailyChallengeIndicator = user ? (
-  challengeStatus === "available" ? (
-    <Link
-      href="/daily-challenge"
-      aria-label="Daily challenge ready. Join now."
-      title="Daily challenge ready"
-      className="daily-challenge-glow inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold text-[#78B0FF] transition hover:brightness-125"
-    >
-      <Trophy className="h-4 w-4 shrink-0" />
-      <span>Challenge ready</span>
-    </Link>
-  ) : challengeStatus === "empty" ? (
-    <span
-      aria-live="polite"
-      title="Your daily challenge is coming soon"
-      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-white/10 bg-[#141A24]/70 px-2.5 text-xs font-medium text-white/45"
-    >
-      <Trophy className="h-4 w-4 shrink-0" />
-      <span>Challenge soon</span>
-    </span>
-  ) : null
-) : null;
+const DesktopDailyChallengeIndicator = (
+  <Link
+    href="/daily-challenge"
+    aria-label={hasOpenDailyChallenge ? "Daily challenge ready — join now" : "Open daily challenge"}
+    title={hasOpenDailyChallenge ? "Daily challenge ready — join now" : "Daily challenge"}
+    className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold transition hover:brightness-125 ${
+      hasOpenDailyChallenge
+        ? "daily-challenge-glow text-[#78B0FF]"
+        : "border-white/15 bg-[#141A24]/80 text-white/75 hover:border-[#3987FF]/50 hover:text-white"
+    }`}
+  >
+    <Trophy className="h-4 w-4 shrink-0" />
+    <span>{hasOpenDailyChallenge ? "Challenge ready" : "Daily challenge"}</span>
+  </Link>
+);
 
-const MobileDailyChallengeIndicator = user ? (
-  challengeStatus === "available" ? (
-    <Link
-      href="/daily-challenge"
-      aria-label="Daily challenge ready. Join now."
-      title="Challenge ready — join now"
-      className="daily-challenge-glow relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#6ED5C4]/60 bg-[#141A24]/90 text-[#78B0FF] shadow-[2px_2px_0_rgba(0,0,0,0.45)] transition active:scale-95"
-    >
-      <Trophy className="h-4 w-4" />
+const MobileDailyChallengeIndicator = (
+  <Link
+    href="/daily-challenge"
+    aria-label={hasOpenDailyChallenge ? "Daily challenge ready — join now" : "Open daily challenge"}
+    title={hasOpenDailyChallenge ? "Challenge ready — join now" : "Daily challenge"}
+    className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border text-[#78B0FF] shadow-[2px_2px_0_rgba(0,0,0,0.45)] transition active:scale-95 ${
+      hasOpenDailyChallenge
+        ? "daily-challenge-glow border-[#6ED5C4]/60 bg-[#141A24]/90"
+        : "border-white/15 bg-[#141A24]/90 text-white/75 hover:border-[#3987FF]/50"
+    }`}
+  >
+    <Trophy className="h-4 w-4" />
+    {hasOpenDailyChallenge && (
       <span
         aria-hidden="true"
         className="absolute right-1 top-1 h-2 w-2 rounded-full bg-[#6ED5C4] shadow-[0_0_7px_2px_rgba(101,212,192,0.7)]"
       />
-    </Link>
-  ) : challengeStatus === "empty" ? (
-    <span
-      aria-live="polite"
-      title="Your daily challenge is coming soon"
-      className="flex h-9 w-9 shrink-0 cursor-default items-center justify-center rounded-lg border border-white/10 bg-[#141A24]/70 text-white/35"
-    >
-      <Trophy className="h-4 w-4" />
-    </span>
-  ) : null
-) : null;
+    )}
+  </Link>
+);
 
   return (
-    <div className="min-h-screen bg-transparent text-[#F1F0EC]">
+    <CommunityFeedSearchContext.Provider
+      value={{
+        feedSearch,
+        setFeedSearch,
+        feedSearchInputRef,
+        feedSearchSuggestions,
+        setFeedSearchSuggestions,
+      }}
+    >
+      <div className="min-h-screen bg-transparent text-[#F1F0EC]">
       <style jsx global>{`
         /* Justdy dark social theme: align legacy header chrome with feed panels. */
         header {
@@ -540,32 +568,27 @@ const MobileDailyChallengeIndicator = user ? (
       {/* DESKTOP HEADER - preserved */}
 
         <header
-          className="sticky top-0 z-50 hidden overflow-visible border-b-2 border-dashed border-[#FDE047]/30 text-white shadow-[0_12px_32px_rgba(0,0,0,0.44)] backdrop-blur-xl lg:block"
+          className="sticky top-0 z-50 hidden overflow-visible border-b border-white/8 bg-[#08090B]/95 text-white shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur-2xl lg:block"
         
         >
           {/* Scrim + Scrabble Board Surface */}
-          <div className="relative bg-[#000000]">
+          <div className="relative bg-[#08090B]">
             {/* Scrabble / study-grid underlay */}
             <div
               className="pointer-events-none absolute inset-0 opacity-[0.095]"
               aria-hidden="true"
             />
-            <div className="relative mx-auto grid h-16 max-w-7xl grid-cols-[1fr_minmax(280px,460px)_1fr] items-center gap-4 px-4 sm:px-6 lg:px-8">
+            <div className="relative mx-auto grid h-[68px] max-w-6xl grid-cols-[minmax(150px,auto)_minmax(0,1fr)_auto] items-center gap-4 px-4 sm:px-6 lg:px-8">
 
               {/* LEFT: Logo on a Stylish Sticky Note + Brand Name */}
               <div className="flex items-center justify-start">
                 <Link
                   href="/"
-                  className="group flex shrink-0 items-center gap-3 rounded-lg py-1 pr-2 focus:outline-none"
+                  className="group flex shrink-0 items-center gap-2.5 rounded-xl py-1 pr-2 focus:outline-none"
                   aria-label="Justdy Home"
                 >
                   {/* Stylish Sticky Note housing the Logo */}
-                  <div className="relative flex h-11 w-11 -rotate-0 items-center justify-center rounded-md border border-[#FEF08A]/45 border-t-4 border-t-[#FEF08A] bg-gradient-to-br from-[#FEF08A]/22 via-[#6ED5C4]/15 to-[#141A26]/90 p-1 shadow-[2px_4px_0_rgba(0,0,0,0.5)] transition-all duration-200 group-hover:rotate-0 group-hover:scale-105">
-                    {/* Adhesive top strip */}
-                    <span
-                      className="pointer-events-none absolute -top-1.5 left-1/2 h-2 w-6 -translate-x-1/2 rounded-xs bg-white/35 shadow-2xs"
-                      aria-hidden="true"
-                    />
+                  <div className="relative flex h-10 w-10 items-center justify-center rounded-lg  p-1 shadow-sm transition-all duration-200 group-hover:border-[#3987FF]/60 group-hover:scale-105">
                     <Image
                       src="/images/logo.png"
                       alt="Justdy"
@@ -578,7 +601,7 @@ const MobileDailyChallengeIndicator = user ? (
 
                   {/* Scrabble-inspired wordmark */}
                   <div className="flex items-center gap-1.5">
-                    <span className="text-xl font-extrabold tracking-tight text-white">
+                    <span className="text-[21px] font-black tracking-tight text-white">
                       Justdy
                     </span>
                   </div>
@@ -586,27 +609,59 @@ const MobileDailyChallengeIndicator = user ? (
               </div>
 
               {/* CENTER: Centered Sticky-Note & Scrabble Search Bar */}
-              <div className="flex w-full items-center justify-center">
+             <div className="flex min-w-0 w-full items-center justify-center pl-25">
                 <form
-                  action="/explore"
-                  method="GET"
+                  onSubmit={(event) => event.preventDefault()}
                   role="search"
-                  className="group relative flex h-12 w-full rotate-0 items-center gap-2.5 rounded-lg border border-[#FDE047]/35 border-t-2 border-t-[#FEF08A]/70 bg-[#121722]/90 px-3.5 shadow-[0_3px_0_rgba(0,0,0,0.48)] transition-all duration-200 hover:rotate-0 hover:border-[#6ED5C4]/55 focus-within:rotate-0 focus-within:border-[#6ED5C4] focus-within:bg-[#141A26] focus-within:ring-2 focus-within:ring-[#6ED5C4]/25"
+                  className="group relative flex h-11 min-w-0 w-full max-w-120 items-center gap-3 rounded-lg border border-white/[0.12] bg-[#17181C] px-3 sm:px-4 transition-all duration-200 hover:border-white/20 focus-within:border-[#3987FF]/70 focus-within:bg-[#1A1C21] focus-within:ring-2 focus-within:ring-[#3987FF]/20"
                 >
-                  <Search className="h-4 w-4 shrink-0 text-[#FEF08A]/80 transition-colors duration-200 group-focus-within:text-[#6ED5C4]" />
-                  <input
-                    type="search"
-                    name="q"
-                    placeholder="Search posts, creators, study circles..."
-                    aria-label="Search Justdy"
-                    className="w-full min-w-0 bg-transparent text-sm text-white outline-none placeholder:text-white/45"
-                  />
+                  <Search className="h-[18px] w-[18px] shrink-0 text-white/45 transition-colors duration-200 group-focus-within:text-[#78B0FF]" />
+                    <input
+                      ref={feedSearchInputRef}
+                      type="search"
+                      name="q"
+                      role="combobox"
+                      value={feedSearch}
+                      onChange={(event) => {
+                        setFeedSearch(event.target.value);
+                        setSearchSuggestionsOpen(true);
+                      }}
+                      onFocus={() => setSearchSuggestionsOpen(true)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape") {
+                          setSearchSuggestionsOpen(false);
+                        }
+                      }}
+                      placeholder="Search posts, creators, study circles..."
+                      aria-label="Search Justdy feed"
+                      aria-expanded={
+                        searchSuggestionsOpen && feedSearchSuggestions.length > 0
+                      }
+                      aria-controls="justdy-feed-search-suggestions"
+                      aria-autocomplete="list"
+                      className="w-full min-w-0 bg-transparent text-sm text-white outline-none placeholder:text-white/45"
+                    />
+
+                  {searchSuggestionsOpen && feedSearch.trim() && feedSearchSuggestions.length > 0 && (
+                    <div id="justdy-feed-search-suggestions" role="listbox" className="absolute left-0 right-0 top-full z-[90] mt-2 overflow-hidden rounded-lg border border-white/10 bg-[#11141B] p-1.5 shadow-lg">
+                      <p className="px-3 py-2 text-[10px] font-bold uppercase tracking-[0.16em] text-white/40">Matches in your feed</p>
+                      {feedSearchSuggestions.map((suggestion) => (
+                        <button key={suggestion.id} type="button" role="option" aria-selected={false}
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => { setFeedSearch(suggestion.query); setSearchSuggestionsOpen(false); }}
+                          className="flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-white/[0.07]">
+                          <Search className="mt-1 h-4 w-4 shrink-0 text-[#78B0FF]" />
+                          <span className="min-w-0"><span className="block truncate text-sm font-semibold text-white">{suggestion.title}</span><span className="mt-0.5 block truncate text-xs text-white/50">{suggestion.subtitle}</span></span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 
                 </form>
               </div>
 
               {/* RIGHT: Sticky-Note Card (Create Post + Nav + Bell) & Profile/Login */}
-              <div className="flex items-center justify-end gap-2.5 pr-5">
+              <div className="flex items-center justify-end gap-2.5">
               {/* Action & Navigation Icons (all forced to h-9 w-9) */}
               <div className="flex items-center gap-1.5">
                   <nav
@@ -619,7 +674,7 @@ const MobileDailyChallengeIndicator = user ? (
                         onClick={openCreatePost}
                         title="Create Post"
                         aria-label="Create Post"
-                        className="group relative inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-white/15 bg-white/[0.07] px-3.5 text-xs font-bold text-white/85 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FEF08A]/50 hover:bg-[#FEF08A]/15 hover:text-white active:translate-y-0"
+                        className="group relative inline-flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#3987FF] px-4 text-sm font-bold text-white transition-all duration-200 hover:bg-[#2F78E8] active:scale-[0.98]"
                       >
                         <PlusCircle className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover:rotate-90 group-hover:scale-110" />
                         <span>Create Post</span>
@@ -655,12 +710,10 @@ const MobileDailyChallengeIndicator = user ? (
                         </Link>
                       );
                     })}
-
-                    {DesktopDailyChallengeIndicator}             
-                    </nav>
+                  </nav>
 
                   {!sessionPending && user && (
-                    <div className="ml-3 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#FDE047]/40 bg-[#FEF08A]/15 text-[#FEF08A] transition-transform duration-200 hover:-translate-y-0.5 hover:bg-[#FEF08A]/25 [&>button]:inline-flex [&>button]:h-10 [&>button]:w-10 [&>button]:items-center [&>button]:justify-center [&>button]:rounded-full">
+                    <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#FDE047]/40 bg-[#FEF08A]/15 text-[#FEF08A] transition-transform duration-200 hover:-translate-y-0.5 hover:bg-[#FEF08A]/25 [&>button]:inline-flex [&>button]:h-10 [&>button]:w-10 [&>button]:items-center [&>button]:justify-center [&>button]:rounded-full">
                       <NotificationBell />
                     </div>
                   )}
@@ -704,14 +757,14 @@ const MobileDailyChallengeIndicator = user ? (
 
      {/* MOBILE HEADER - Sticky-Note & Scrabble Justdy layout */}
       <header
-        className={`sticky top-0 z-[80] overflow-visible border-b-2 border-dashed border-[#FDE047]/30 text-white shadow-[0_10px_28px_rgba(0,0,0,0.45)] backdrop-blur-xl transition-transform duration-300 ease-in-out lg:hidden ${
+        className={`sticky top-0 z-[80] overflow-visible border-b border-white/[0.08] bg-[#08090B]/95 text-white shadow-[0_8px_28px_rgba(0,0,0,0.35)] backdrop-blur-2xl transition-transform duration-300 ease-in-out lg:hidden ${
           mobileChromeVisible
             ? "translate-y-0"
             : "-translate-y-[110%] pointer-events-none"
         }`}
        
       >
-        <div className="relative bg-[#000000]">
+        <div className="relative bg-[#08090B]">
           {/* Subtle scrabble / notebook grid underlay */}
           <div
             className="pointer-events-none absolute inset-0 opacity-[0.075]"
@@ -721,7 +774,7 @@ const MobileDailyChallengeIndicator = user ? (
 
          
 
-          <div className="relative flex h-12 items-center justify-between gap-2.5 px-2.5 sm:px-3">
+          <div className="relative flex h-[58px] items-center justify-between gap-2.5 px-3 sm:px-4">
             {/* Menu and Justdy sticky-note branding */}
             <div className="flex min-w-0 items-center gap-2.5">
               <button
@@ -732,7 +785,7 @@ const MobileDailyChallengeIndicator = user ? (
                 }}
                 aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
                 aria-expanded={mobileMenuOpen}
-                className="flex h-9 w-9 shrink-0 -rotate-0 items-center justify-center rounded-lg border border-[#FDE047]/35 border-t-2 border-t-[#FEF08A]/80 bg-[#141A24]/90 text-white shadow-[2px_2px_0_rgba(0,0,0,0.45)] transition hover:rotate-0 hover:border-[#6ED5C4]/60 active:scale-95"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-white/80 transition hover:border-white/20 hover:bg-white/10 active:scale-95"
               >
                 {mobileMenuOpen ? (
                   <X className="h-5 w-5" strokeWidth={2.4} />
@@ -744,10 +797,10 @@ const MobileDailyChallengeIndicator = user ? (
               <Link
                 href="/"
                 aria-label="Justdy Home"
-                className="group relative flex min-w-0 items-center gap-1  py-1 -rotate-0 shadow-[2px_3px_0_rgba(0,0,0,0.48)] transition hover:rotate-0"
+                className="group relative flex min-w-0 items-center gap-1 py-1 transition"
                 onClick={() => setMobileMenuOpen(false)}
               >
-                <span className="truncate text-[19px] font-black leading-none tracking-[0px] text-white sm:text-[24px]">
+                <span className="truncate text-[20px] font-black leading-none tracking-tight text-white sm:text-[22px]">
                   Justdy
                 </span>
               </Link>
@@ -761,7 +814,7 @@ const MobileDailyChallengeIndicator = user ? (
                   onClick={openCreatePost}
                   aria-label="Create a post"
                   title="Create a post"
-                  className="group flex h-9 w-9 rotate-0 items-center justify-center rounded-lg border border-[#6ED5C4]/70 bg-[#6ED5C4] text-[#08221D] shadow-[0_2px_0_#2C8C7C] transition hover:rotate-0 hover:bg-[#82e2d2] active:scale-95"
+                  className="group flex h-9 w-9 items-center justify-center rounded-full bg-[#3987FF] text-white transition hover:bg-[#2F78E8] active:scale-95"
                 >
                   <Plus
                     className="h-5 w-5 transition-transform duration-200 group-hover:rotate-90"
@@ -779,7 +832,7 @@ const MobileDailyChallengeIndicator = user ? (
                 aria-label={mobileSearchOpen ? "Close search" : "Search Justdy"}
                 aria-expanded={mobileSearchOpen}
                 aria-controls="justdy-mobile-search"
-                className="flex h-9 w-9 -rotate-0 items-center justify-center rounded-lg border border-[#FDE047]/35 border-t-2 border-t-[#FEF08A]/75 bg-[#141A24]/90 text-white shadow-[2px_2px_0_rgba(0,0,0,0.45)] transition hover:rotate-0 hover:border-[#6ED5C4]/60 active:scale-95"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-white/80 transition hover:border-white/20 hover:bg-white/10 active:scale-95"
               >
                 {mobileSearchOpen ? (
                   <X className="h-5 w-5" strokeWidth={2.2} />
@@ -796,109 +849,156 @@ const MobileDailyChallengeIndicator = user ? (
           {mobileSearchOpen && (
             <div
               id="justdy-mobile-search"
-              className="relative border-t-2 border-dashed border-[#FDE047]/25 bg-[#0C121B]/90 px-3 py-3 shadow-md backdrop-blur-md"
+              className="relative border-t border-white/[0.08] bg-[#0D0F13] px-3 py-3 shadow-md backdrop-blur-md"
             >
               <form
-                action="/explore"
-                method="GET"
+                onSubmit={(event) => { event.preventDefault(); setMobileSearchOpen(false); }}
                 role="search"
-                onSubmit={() => setMobileSearchOpen(false)}
-                className="relative flex h-11 items-center gap-3 rounded-lg border border-[#FDE047]/35 border-t-2 border-t-[#FEF08A]/75 bg-[#121824]/95 px-4 shadow-[0_3px_0_rgba(0,0,0,0.45)] focus-within:border-[#6ED5C4] focus-within:ring-2 focus-within:ring-[#6ED5C4]/25"
+                className="relative flex h-11 items-center gap-3 rounded-full border border-white/[0.12] bg-[#17181C] px-4 focus-within:border-[#3987FF]/70 focus-within:ring-2 focus-within:ring-[#3987FF]/20"
               >
                 <span
                   className="pointer-events-none absolute -top-1.5 left-4 h-2 w-8 -rotate-2 rounded-[2px] bg-[#6ED5C4]/50"
                   aria-hidden="true"
                 />
                 <Search className="h-5 w-5 shrink-0 text-[#FEF08A]/80" />
-                <input
-                  autoFocus
+               <input
+                  ref={feedSearchInputRef}
                   type="search"
                   name="q"
-                  placeholder="Search Justdy..."
-                  aria-label="Search Justdy"
-                  className="w-full min-w-0 bg-transparent text-sm text-white outline-none placeholder:text-white/55"
+                  role="combobox"
+                  value={feedSearch}
+                  onChange={(event) => {
+                    setFeedSearch(event.target.value);
+                    setSearchSuggestionsOpen(true);
+                  }}
+                  onFocus={() => setSearchSuggestionsOpen(true)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") {
+                      setSearchSuggestionsOpen(false);
+                    }
+                  }}
+                  placeholder="Search posts, creators, study circles..."
+                  aria-label="Search Justdy feed"
+                  aria-expanded={
+                    searchSuggestionsOpen && feedSearchSuggestions.length > 0
+                  }
+                  aria-controls="justdy-feed-search-suggestions"
+                  aria-autocomplete="list"
+                  className="w-full min-w-0 bg-transparent text-sm text-white outline-none placeholder:text-white/45"
                 />
-                <span className="inline-flex h-5 w-5 shrink-0 rotate-3 items-center justify-center rounded border border-[#F5E6C8]/30 bg-[#F5E6C8]/12 text-[10px] font-black text-[#F5E6C8]/80">
-                  Q
-                </span>
+                <span className="inline-flex h-5 w-5 shrink-0 rotate-3 items-center justify-center rounded border border-[#F5E6C8]/30 bg-[#F5E6C8]/12 text-[10px] font-black text-[#F5E6C8]/80">Q</span>
               </form>
+              {searchSuggestionsOpen && feedSearch.trim() && feedSearchSuggestions.length > 0 && (
+                <div id="justdy-mobile-feed-search-suggestions" role="listbox" className="absolute left-3 right-3 top-full z-[90] mt-1 overflow-hidden rounded-2xl border border-white/10 bg-[#11141B] p-1.5 shadow-2xl">
+                  <p className="px-3 py-2 text-[10px] font-bold uppercase tracking-[0.16em] text-white/40">Matches in your feed</p>
+                  {feedSearchSuggestions.map((suggestion) => (
+                    <button key={suggestion.id} type="button" role="option" aria-selected={false}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => { setFeedSearch(suggestion.query); setSearchSuggestionsOpen(false); setMobileSearchOpen(false); }}
+                      className="flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-white/[0.07]">
+                      <Search className="mt-1 h-4 w-4 shrink-0 text-[#78B0FF]" />
+                      <span className="min-w-0"><span className="block truncate text-sm font-semibold text-white">{suggestion.title}</span><span className="mt-0.5 block truncate text-xs text-white/50">{suggestion.subtitle}</span></span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
-          {/* Expandable mobile menu */}
+          {/* TikTok-style mobile sidebar drawer: black canvas, compact profile and clear navigation. */}
           {mobileMenuOpen && (
-            <div className="relative border-t-2 border-dashed border-[#FDE047]/25 bg-[#0C121B]/92 px-3 py-3 shadow-lg backdrop-blur-md">
-              {!sessionPending && user && (
-                <div className="mb-2.5 flex -rotate-[0.4deg] items-center justify-between rounded-lg border border-[#FDE047]/35 border-t-2 border-t-[#FEF08A]/80 bg-[#151B27]/95 px-3 py-2 shadow-[2px_3px_0_rgba(0,0,0,0.45)]">
-                  <span className="text-sm font-bold text-[#FEF08A]">
-                    Notifications
-                  </span>
-                  <NotificationBell />
-                </div>
-              )}
-              <nav aria-label="Mobile community navigation" className="space-y-1.5">
-                {navigation.map((item) => {
-                  const Icon = item.icon;
-                  const active = isActive(pathname, item.href);
-
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMobileMenuOpen(false)}
-                      aria-current={active ? "page" : undefined}
-                      className={`flex min-h-11 items-center gap-3 rounded-lg border px-3 py-2.5 text-sm font-semibold transition ${
-                        active
-                          ? "border-[#6ED5C4]/60 bg-[#6ED5C4]/20 text-[#8BE4D4] shadow-[2px_2px_0_rgba(0,0,0,0.4)]"
-                          : "border-white/10 bg-[#131924]/80 text-white/90 hover:border-[#FEF08A]/35 hover:bg-white/10"
-                      }`}
-                    >
-                      <Icon className="h-5 w-5" />
-                      {item.label}
-                    </Link>
-                  );
-                })}
-
-                <Link
-                  href={dashboardHref}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="flex min-h-11 items-center gap-3 rounded-lg border border-white/10 bg-[#131924]/80 px-3 py-2.5 text-sm font-semibold text-white/90 transition hover:border-[#FEF08A]/35 hover:bg-white/10"
-                >
-                  <GraduationCap className="h-5 w-5" />
-                  Dashboard
-                </Link>
-
-                {user ? (
-                  <Link
-                    href={ownProfileHref}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="flex min-h-11 items-center gap-3 rounded-lg border border-white/10 bg-[#131924]/80 px-3 py-2.5 text-sm font-semibold text-white/90 transition hover:border-[#FEF08A]/35 hover:bg-white/10"
-                  >
-                    {displayedProfileImage ? (
-                      <Image
-                        src={displayedProfileImage}
-                        alt=""
-                        width={24}
-                        height={24}
-                        unoptimized
-                        className="h-6 w-6 rounded-full object-cover ring-1 ring-[#FEF08A]/40"
-                      />
-                    ) : (
-                      <UserRound className="h-5 w-5" />
-                    )}
-                    My profile
+            <div className="fixed inset-0 z-[95] h-[100dvh] w-screen overflow-hidden lg:hidden">
+              <button
+                type="button"
+                aria-label="Close navigation menu"
+                onClick={() => setMobileMenuOpen(false)}
+                className="absolute inset-0 bg-black/75 backdrop-blur-[2px]"
+              />
+              <aside
+                id="justdy-mobile-sidebar"
+                aria-label="Mobile sidebar navigation"
+                className="absolute inset-y-0 left-0 flex h-[100dvh] w-[min(86vw,360px)] max-w-full flex-col border-r border-white/10 bg-black text-white shadow-[18px_0_55px_rgba(0,0,0,0.65)]"
+              >
+                <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+                  <Link href="/" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3" aria-label="Justdy home">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-[#151515] p-1.5">
+                      <Image src="/images/logo.png" alt="" width={32} height={32} priority className="h-full w-full object-contain" />
+                    </span>
+                    <span className="text-xl font-black tracking-tight">Justdy</span>
                   </Link>
-                ) : (
-                  <Link
-                    href="/auth?mode=signin"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="flex min-h-11 items-center gap-3 rounded-lg border border-[#FEF08A]/40 border-t-2 border-t-[#FEF08A] bg-[#FEF08A]/15 px-3 py-2.5 text-sm font-bold text-[#FEF08A] shadow-[2px_2px_0_rgba(0,0,0,0.45)] transition hover:bg-[#FEF08A]/25"
-                  >
-                    <UserRound className="h-5 w-5" />
-                    Login
+                  <button type="button" onClick={() => setMobileMenuOpen(false)} aria-label="Close menu" className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-white/75 transition hover:bg-white/10">
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+
+                {!sessionPending && user && (
+                  <Link href={ownProfileHref} onClick={() => setMobileMenuOpen(false)} className="mx-4 mt-4 flex items-center gap-3 rounded-2xl border border-white/10 bg-[#111111] p-3 transition hover:border-white/20">
+                    {displayedProfileImage ? (
+                      <Image src={displayedProfileImage} alt="" width={44} height={44} unoptimized className="h-11 w-11 rounded-full object-cover ring-2 ring-[#3987FF]/50" />
+                    ) : (
+                      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10"><UserRound className="h-5 w-5" /></span>
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-bold text-white">{userName}</span>
+                      <span className="mt-0.5 block truncate text-xs text-white/45">View your profile</span>
+                    </span>
+                    <UserRound className="h-4 w-4 text-white/40" />
                   </Link>
                 )}
-              </nav>
+
+                <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
+                  <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-white/35">Explore Justdy</p>
+                  <nav aria-label="Mobile community navigation" className="space-y-1">
+                    <Link href="/" onClick={() => setMobileMenuOpen(false)} aria-current={pathname === "/" ? "page" : undefined} className={`flex min-h-12 items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition ${pathname === "/" ? "border border-[#3987FF]/35 bg-[#3987FF]/15 text-[#78B0FF]" : "text-white/80 hover:bg-white/[0.07] hover:text-white"}`}>
+                      <Home className="h-5 w-5" /> <span>Community feed</span>
+                    </Link>
+                    {navigation.map((item) => {
+                      const Icon = item.icon;
+                      const active = isActive(pathname, item.href);
+                      return (
+                        <Link key={item.href} href={item.href} onClick={() => setMobileMenuOpen(false)} aria-current={active ? "page" : undefined} className={`flex min-h-12 items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition ${active ? "border border-[#3987FF]/35 bg-[#3987FF]/15 text-[#78B0FF]" : "text-white/80 hover:bg-white/[0.07] hover:text-white"}`}>
+                          <Icon className="h-5 w-5" /> <span>{item.label === "Tutoring" ? "Explore learning" : item.label}</span>
+                        </Link>
+                      );
+                    })}
+                    <Link href="/daily-challenge" onClick={() => setMobileMenuOpen(false)} className={`flex min-h-12 items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition ${pathname.startsWith("/daily-challenge") ? "border border-[#3987FF]/35 bg-[#3987FF]/15 text-[#78B0FF]" : "text-white/80 hover:bg-white/[0.07] hover:text-white"}`}>
+                      <Trophy className="h-5 w-5" /> <span>Daily challenge</span>
+                      {hasOpenDailyChallenge && <span className="ml-auto h-2 w-2 rounded-full bg-[#6ED5C4] shadow-[0_0_8px_rgba(110,213,196,0.8)]" />}
+                    </Link>
+                  </nav>
+
+                  <div className="my-4 border-t border-white/10" />
+                  <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-white/35">Your space</p>
+                  <nav aria-label="Account navigation" className="space-y-1">
+                    <Link href={dashboardHref} onClick={() => setMobileMenuOpen(false)} className="flex min-h-12 items-center gap-3 rounded-xl px-3.5 text-sm font-semibold text-white/80 transition hover:bg-white/[0.07] hover:text-white">
+                      <GraduationCap className="h-5 w-5" /> Dashboard
+                    </Link>
+                    {user ? (
+                      <Link href={ownProfileHref} onClick={() => setMobileMenuOpen(false)} className="flex min-h-12 items-center gap-3 rounded-xl px-3.5 text-sm font-semibold text-white/80 transition hover:bg-white/[0.07] hover:text-white">
+                        <UserRound className="h-5 w-5" /> My profile
+                      </Link>
+                    ) : (
+                      <Link href="/auth?mode=signin" onClick={() => setMobileMenuOpen(false)} className="flex min-h-12 items-center gap-3 rounded-xl bg-[#3987FF] px-3.5 text-sm font-bold text-white transition hover:bg-[#2F78E8]">
+                        <UserRound className="h-5 w-5" /> Sign in / Create account
+                      </Link>
+                    )}
+                    {!sessionPending && user && (
+                      <div className="flex min-h-12 items-center justify-between rounded-xl px-3.5 text-sm font-semibold text-white/80 hover:bg-white/[0.04]">
+                        <span className="flex items-center gap-3"><Bell className="h-5 w-5" /> Notifications</span>
+                        <NotificationBell />
+                      </div>
+                    )}
+                  </nav>
+
+                  <div className="mt-5 rounded-2xl border border-white/10 bg-gradient-to-br from-[#111827] via-[#0B0D12] to-black p-4">
+                    <div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[#78B0FF]"><GraduationCap className="h-4 w-4" /> A little inspiration</div>
+                    <p className="text-base font-bold text-white">Keep curiosity moving.</p>
+                    <p className="mt-1.5 text-xs leading-5 text-white/50">Ask a question, share what you know, or learn something new with the Justdy community.</p>
+                    <Link href="/" onClick={() => setMobileMenuOpen(false)} className="mt-3 inline-flex items-center gap-2 rounded-lg bg-[#3987FF] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#2F78E8]">Explore Justdy <Plus className="h-3.5 w-3.5" /></Link>
+                  </div>
+                </div>
+                <div className="border-t border-white/10 px-5 py-3 text-[10px] text-white/30">Learn together. Grow together.</div>
+              </aside>
             </div>
           )}
         </div>
@@ -908,142 +1008,14 @@ const MobileDailyChallengeIndicator = user ? (
       <div
         className={`mx-auto w-full max-w-7xl bg-transparent px-0 pt-0 ${
           isProfilePage
-            ? "min-h-dvh pb-28 lg:min-h-dvh lg:h-auto lg:overflow-visible lg:p-0"
-            : "min-h-dvh pb-28 lg:h-[calc(100dvh-68px)] lg:min-h-0 lg:overflow-hidden lg:p-0"
+            ? "min-h-dvh pb-4 lg:min-h-dvh lg:h-auto lg:overflow-visible lg:p-0"
+            : "min-h-dvh pb-4 lg:h-[calc(100dvh-68px)] lg:min-h-0 lg:overflow-hidden lg:p-0"
         }`}
       >
         {children}
       </div>
 
-      {/* SLEEK SIX-ITEM FLOATING MOBILE NAVIGATION */}
-      <nav
-        className={`fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+7px)] z-[70] mx-auto max-w-[420px] rounded-[18px] border border-white/10 bg-[#0B121A]/[0.97] px-1.5 py-1 shadow-[0_5px_22px_rgba(0,0,0,0.48)] backdrop-blur-2xl transition-all duration-300 ease-in-out lg:hidden ${
-          mobileChromeVisible
-            ? "translate-y-0 opacity-100"
-            : "translate-y-[150%] opacity-0 pointer-events-none"
-        }`}
-        aria-label="Mobile navigation"
-      >
-        <div className="grid grid-cols-6 items-center gap-0.5">
-          {/* Home */}
-          <Link
-            href="/"
-            aria-label="Home"
-            aria-current={isActive(pathname, "/") ? "page" : undefined}
-            className={`flex h-[43px] flex-col items-center justify-center gap-0.5 rounded-xl transition-colors active:scale-95 ${
-              isActive(pathname, "/")
-                ? "bg-[#65D4C0]/18 text-[#A8F0E2]"
-                : "text-white/85 hover:bg-white/10 hover:text-white"
-            }`}
-          >
-            <Home
-              className="h-[18px] w-[18px]"
-              fill={isActive(pathname, "/") ? "currentColor" : "none"}
-              strokeWidth={2.2}
-            />
-            <span className="text-[8px] font-semibold leading-none">Home</span>
-          </Link>
-
-          {/* Videos */}
-          <Link
-            href="/videos"
-            aria-label="Videos"
-            aria-current={isActive(pathname, "/videos") ? "page" : undefined}
-            className={`flex h-[43px] flex-col items-center justify-center gap-0.5 rounded-xl transition-colors active:scale-95 ${
-              isActive(pathname, "/videos")
-                ? "bg-[#65D4C0]/18 text-[#A8F0E2]"
-                : "text-white/85 hover:bg-white/10 hover:text-white"
-            }`}
-          >
-            <Video className="h-[18px] w-[18px]" strokeWidth={2.1} />
-            <span className="text-[8px] font-semibold leading-none">Videos</span>
-          </Link>
-
-          {/* Friends */}
-          <Link
-            href="/friends"
-            aria-label="Friends"
-            aria-current={isActive(pathname, "/friends") ? "page" : undefined}
-            className={`flex h-[43px] flex-col items-center justify-center gap-0.5 rounded-xl transition-colors active:scale-95 ${
-              isActive(pathname, "/friends")
-                ? "bg-[#65D4C0]/18 text-[#A8F0E2]"
-                : "text-white/85 hover:bg-white/10 hover:text-white"
-            }`}
-          >
-            <Users className="h-[18px] w-[18px]" strokeWidth={2.1} />
-            <span className="text-[8px] font-semibold leading-none">Friends</span>
-          </Link>
-
-          {/* Shop */}
-          <Link
-            href="/shop"
-            aria-label="Shop"
-            aria-current={isActive(pathname, "/shop") ? "page" : undefined}
-            className={`flex h-[43px] flex-col items-center justify-center gap-0.5 rounded-xl transition-colors active:scale-95 ${
-              isActive(pathname, "/shop")
-                ? "bg-[#65D4C0]/18 text-[#A8F0E2]"
-                : "text-white/85 hover:bg-white/10 hover:text-white"
-            }`}
-          >
-            <ShoppingBag className="h-[18px] w-[18px]" strokeWidth={2.1} />
-            <span className="text-[8px] font-semibold leading-none">Shop</span>
-          </Link>
-
-          {/* Notifications: reuse the existing notification component */}
-          <div className="flex h-[43px] flex-col items-center justify-center gap-0.5 text-white/75">
-            <div className="flex h-[20px] items-center justify-center">
-              {!sessionPending && user ? (
-                <NotificationBell />
-              ) : (
-                <Link
-                  href="/auth?mode=signin"
-                  aria-label="Sign in to view notifications"
-                  className="flex h-7 w-7 items-center justify-center rounded-full text-white/70 hover:bg-white/10"
-                >
-                  <Bell className="h-[18px] w-[18px]" />
-                </Link>
-              )}
-            </div>
-            <span className="text-[8px] font-semibold leading-none">Notifications</span>
-          </div>
-
-          {/* Profile */}
-          <Link
-            href={ownProfileHref}
-            aria-label="My profile"
-            aria-current={
-              profileHref && pathname === profileHref ? "page" : undefined
-            }
-            className={`flex h-[43px] flex-col items-center justify-center gap-0.5 rounded-xl transition-colors active:scale-95 ${
-              profileHref && pathname === profileHref
-                ? "bg-[#65D4C0]/15"
-                : "hover:bg-white/10"
-            }`}
-          >
-            {user && displayedProfileImage ? (
-              <Image
-                src={displayedProfileImage}
-                alt={`${userName}'s profile`}
-                width={23}
-                height={23}
-                unoptimized
-                className={`h-[23px] w-[23px] rounded-full border object-cover ${
-                  profileHref && pathname === profileHref
-                    ? "border-[#65D4C0]"
-                    : "border-white/65"
-                }`}
-              />
-            ) : (
-              <span className="flex h-[23px] w-[23px] items-center justify-center rounded-full border border-white/60 bg-white/10">
-                <UserRound className="h-3.5 w-3.5 text-white" />
-              </span>
-            )}
-            <span className="text-[8px] font-semibold leading-none text-white/75">
-              Profile
-            </span>
-          </Link>
-        </div>
-      </nav>
+      {/* Mobile floating bottom navigation removed; use the responsive header/menu instead. */}
 
       {/* CREATE POST MODAL - existing functionality preserved */}
       {createPostContent && (
@@ -1087,5 +1059,6 @@ const MobileDailyChallengeIndicator = user ? (
         </div>
       )}
     </div>
+    </CommunityFeedSearchContext.Provider>
   );
 }
