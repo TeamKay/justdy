@@ -128,6 +128,7 @@ export type TextElement = {
   text: string;
   color: string;
   fontSize: number;
+  fontFamily?: string; // Supports Inter, Arial, Marker Felt, etc.
   bold?: boolean;
   italic?: boolean;
   underline?: boolean;
